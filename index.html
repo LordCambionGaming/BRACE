@@ -124,6 +124,15 @@
     </div>
   </header>
 
+  <!-- barra HP boss -->
+  <div id="bossBarWrap" class="hidden bg-[#0a0608] border-b border-red-500/40 px-4 py-1.5 flex items-center gap-3 text-xs z-10 shrink-0">
+    <span id="bossName" class="font-extrabold tracking-[0.18em] text-red-400 uppercase whitespace-nowrap">BOSS</span>
+    <div class="flex-1 h-2 bg-neutral-900 rounded overflow-hidden border border-red-500/35">
+      <div id="bossHpFill" class="h-full bg-gradient-to-r from-red-600 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+    </div>
+    <span id="bossHpText" class="text-neutral-200 font-bold whitespace-nowrap">0/0</span>
+  </div>
+
   <!-- legenda -->
   <div class="bg-[#08080b] border-b border-neutral-800/80 px-3 py-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[11px] text-neutral-400 z-10 shrink-0">
     <span><strong class="text-white">@</strong> Tu</span>
@@ -133,6 +142,7 @@
     <span><strong class="text-yellow-300">$</strong> Oro</span>
     <span><strong class="text-cyan-300">&gt;</strong> Scala</span>
     <span><strong class="text-violet-400">g</strong>/<strong class="text-cyan-300">l</strong>/<strong class="text-indigo-300">s</strong> Nemici</span>
+    <span><strong class="text-orange-400">B</strong>/<strong class="text-sky-400">W</strong>/<strong class="text-fuchsia-400">K</strong> Boss</span>
   </div>
 
   <!-- canvas -->
@@ -197,13 +207,13 @@
   <!-- titolo -->
   <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-[#050507]/92 p-4">
     <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
-      <pre class="text-[#fde4a6] text-xs sm:text-sm font-bold leading-tight tracking-wider select-none">
+      <pre class="text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none">
   ____  ____      _    ____ _____
  | __ )|  _ \    / \  / ___| ____|
  |  _ \| |_) |  / _ \| |   |  _|
  | |_) |  _ &lt;  / ___ \ |___| |___
  |____/|_| \_\/_/   \_\____|_____|
-      </pre>
+</pre>
 
       <div class="text-xs text-neutral-400 tracking-wide">
         RECORD <strong id="bestScoreStart" class="text-[#fde4a6]">0</strong> &bull; PIANO <strong id="bestFloorStart" class="text-white">-1</strong>
@@ -259,10 +269,28 @@
       const STAIRS = '>';
 
       const ENEMIES = [
-        { char: 'g', name: 'Ombra', hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
-        { char: 'l', name: 'Lupo', hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
+        { char: 'g', name: 'Ombra',   hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
+        { char: 'l', name: 'Lupo',    hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
         { char: 's', name: 'Spettro', hp: 25, atkMin: 3, atkMax: 4, xp: 35, color: '#a5b4fc', minFloor: 2 }
       ];
+
+      const BOSSES = [
+        { char: 'B', name: 'Divoratore di Braci', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
+        { char: 'W', name: 'Eco Sovrano',         baseHp: 140, atkMin: 7, atkMax: 11, xp: 200, color: '#38bdf8', pattern: 'lineDash' },
+        { char: 'K', name: 'Cuore di Gelo',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
+      ];
+
+      function getDifficulty(floor) {
+        const f = Math.max(1, floor);
+        return {
+          enemyHpMult: 1 + (f - 1) * 0.22,
+          enemyAtkBonus: Math.floor((f - 1) * 0.65),
+          oilDrain: 0.5 * (1 + (f - 1) * 0.08),
+          brazierRadius: Math.max(4.0, 7.5 - Math.floor((f - 1) / 3) * 0.8),
+          eliteChance: Math.min(0.45, Math.max(0, (f - 2) * 0.08)),
+          extraEnemyChance: Math.min(0.75, Math.max(0, (f - 1) * 0.08))
+        };
+      }
 
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d', { alpha: false });
@@ -274,6 +302,10 @@
       const netStatus = document.getElementById('netStatus');
       const netDot = document.getElementById('netDot');
       const hitFlash = document.getElementById('hitFlash');
+      const bossBarWrap = document.getElementById('bossBarWrap');
+      const bossNameEl = document.getElementById('bossName');
+      const bossHpFillEl = document.getElementById('bossHpFill');
+      const bossHpTextEl = document.getElementById('bossHpText');
 
       let cellW = 14;
       let cellH = 20;
@@ -400,6 +432,9 @@
         return min + Math.floor(rng() * (max - min + 1));
       }
 
+      function getActiveBoss() {
+        return state.enemies.find(e => e.isBoss) || null;
+      }
 
       // ===== Effetti sonori sintetizzati (WebAudio, nessun file) =====
       let sfxCtx=null;
@@ -418,6 +453,7 @@
         stairs(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.22,'triangle',0.08),i*130)); },
         levelup(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.2,'square',0.05),i*110)); },
         cold(){ sfxTone(880,840,0.3,'sine',0.04); },
+        boss(){ sfxTone(110,55,0.6,'sawtooth',0.14); sfxNoise(0.5,0.12,350); },
         death(){ sfxTone(220,36,1.4,'sawtooth',0.13); sfxNoise(1.2,0.09,400); }
       };
 
@@ -461,6 +497,17 @@
         } else {
           badge.classList.add('hidden');
         }
+
+        const boss = getActiveBoss();
+        if (boss) {
+          bossBarWrap.classList.remove('hidden');
+          bossNameEl.textContent = boss.enraged ? `${boss.name} (FURIA)` : boss.name;
+          const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+          bossHpFillEl.style.width = `${pct}%`;
+          bossHpTextEl.textContent = `${Math.max(0, boss.hp)}/${boss.maxHp}`;
+        } else {
+          bossBarWrap.classList.add('hidden');
+        }
       }
 
       function initSnow() {
@@ -482,10 +529,88 @@
         return state.enemies.some(e => e.x === x && e.y === y);
       }
 
+      function createEnemyInstance(tpl, x, y, floor, rng) {
+        const diff = getDifficulty(floor);
+        const isElite = floor >= 3 && rng() < diff.eliteChance;
+        const eliteMult = isElite ? 1.45 : 1;
+        const hp = Math.round(tpl.hp * diff.enemyHpMult * eliteMult);
+        return {
+          x, y,
+          char: tpl.char,
+          name: isElite ? `${tpl.name} Ardente` : tpl.name,
+          hp,
+          maxHp: hp,
+          atkMin: tpl.atkMin + diff.enemyAtkBonus + (isElite ? 1 : 0),
+          atkMax: tpl.atkMax + diff.enemyAtkBonus + (isElite ? 2 : 0),
+          xp: Math.round(tpl.xp * (isElite ? 1.5 : 1)),
+          color: isElite ? '#fb7185' : tpl.color,
+          isElite
+        };
+      }
+
+      function createBossForFloor(floor, x, y) {
+        const tier = Math.min(BOSSES.length - 1, Math.floor(floor / 5) - 1);
+        const scale = 1 + Math.max(0, Math.floor(floor / 5) - 3) * 0.35;
+        const tpl = BOSSES[tier];
+        const hp = Math.round(tpl.baseHp * scale);
+        return {
+          x, y,
+          char: tpl.char,
+          name: tpl.name,
+          hp,
+          maxHp: hp,
+          atkMin: Math.round(tpl.atkMin * scale),
+          atkMax: Math.round(tpl.atkMax * scale),
+          xp: Math.round(tpl.xp * scale),
+          color: tpl.color,
+          pattern: tpl.pattern,
+          isBoss: true,
+          cooldown: 2,
+          telegraph: [],
+          enraged: false
+        };
+      }
+
+      function computeBossTelegraph(boss, player) {
+        const tiles = [];
+        if (boss.pattern === 'slam3x3') {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              tiles.push({ x: boss.x + dx, y: boss.y + dy });
+            }
+          }
+        } else if (boss.pattern === 'lineDash') {
+          let dx = Math.sign(player.x - boss.x);
+          let dy = Math.sign(player.y - boss.y);
+          if (Math.abs(player.x - boss.x) >= Math.abs(player.y - boss.y)) dy = 0;
+          else dx = 0;
+          if (dx === 0 && dy === 0) dx = 1;
+          for (let i = 1; i <= 4; i++) {
+            tiles.push({ x: boss.x + dx * i, y: boss.y + dy * i });
+          }
+        } else if (boss.pattern === 'frostCross') {
+          const dirs = boss.enraged
+            ? [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]
+            : [[1,0],[-1,0],[0,1],[0,-1]];
+          for (const [dx, dy] of dirs) {
+            for (let i = 1; i <= 3; i++) {
+              tiles.push({ x: boss.x + dx * i, y: boss.y + dy * i });
+            }
+          }
+        }
+        return tiles.filter(t =>
+          t.x >= 0 && t.x < MAP_W &&
+          t.y >= 0 && t.y < MAP_H &&
+          state.map[t.y][t.x] !== WALL
+        );
+      }
+
       function generateFloor(customSeed) {
         const seed = customSeed || state.runSeed || (Math.floor(Math.random() * 900000) + 100000);
         state.seed = seed;
         const rng = mulberry32(seed + state.floor * 7919);
+        const diff = getDifficulty(state.floor);
 
         state.map = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(WALL));
         state.explored = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(false));
@@ -528,6 +653,8 @@
         const last = rooms[rooms.length - 1];
         state.map[last.cy][last.cx] = STAIRS;
 
+        const isBossFloor = state.floor % 5 === 0;
+
         rooms.forEach((r, idx) => {
           if (idx === 0 || rng() < 0.72) {
             const bx = r.x + 1 + Math.floor(rng() * Math.max(1, r.w - 2));
@@ -544,29 +671,48 @@
             const iy = r.y + Math.floor(rng() * r.h);
             if (state.map[iy][ix] === FLOOR && (ix !== last.cx || iy !== last.cy)) {
               const roll = rng();
-              if (roll < 0.34) state.items.push({ x: ix, y: iy, type: 'potion', val: 1 });
-              else if (roll < 0.64) state.items.push({ x: ix, y: iy, type: 'oil', val: 1 });
+              if (roll < 0.30) state.items.push({ x: ix, y: iy, type: 'potion', val: 1 });
+              else if (roll < 0.58) state.items.push({ x: ix, y: iy, type: 'oil', val: 1 });
               else state.items.push({ x: ix, y: iy, type: 'gold', val: 15 + state.floor * 8 });
             }
           }
 
-          if (rng() < 0.68) {
+          if (rng() < 0.70) {
             const ex = r.x + Math.floor(rng() * r.w);
             const ey = r.y + Math.floor(rng() * r.h);
             if (state.map[ey][ex] === FLOOR && !isOccupied(ex, ey)) {
               const pool = ENEMIES.filter(t => t.minFloor <= state.floor);
               const tpl = pool[Math.floor(rng() * pool.length)];
-              const hpScale = 1 + (state.floor - 1) * 0.14;
-              const dmgBonus = Math.floor((state.floor - 1) * 0.5);
-              state.enemies.push({
-                x: ex, y: ey, char: tpl.char, name: tpl.name,
-                hp: Math.round(tpl.hp * hpScale), maxHp: Math.round(tpl.hp * hpScale),
-                atkMin: tpl.atkMin + dmgBonus, atkMax: tpl.atkMax + dmgBonus,
-                xp: tpl.xp, color: tpl.color
-              });
+              state.enemies.push(createEnemyInstance(tpl, ex, ey, state.floor, rng));
+            }
+          }
+
+          if (rng() < diff.extraEnemyChance) {
+            const ex = r.x + Math.floor(rng() * r.w);
+            const ey = r.y + Math.floor(rng() * r.h);
+            if (state.map[ey][ex] === FLOOR && !isOccupied(ex, ey)) {
+              const pool = ENEMIES.filter(t => t.minFloor <= state.floor);
+              const tpl = pool[Math.floor(rng() * pool.length)];
+              state.enemies.push(createEnemyInstance(tpl, ex, ey, state.floor, rng));
             }
           }
         });
+
+        // Boss ogni 5 piani nella stanza finale (vicino alla scala)
+        if (isBossFloor) {
+          let bx = last.cx, by = last.cy;
+          const offsets = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]];
+          for (const [ox, oy] of offsets) {
+            const tx = last.cx + ox, ty = last.cy + oy;
+            if (state.map[ty] && state.map[ty][tx] === FLOOR && !isOccupied(tx, ty)) {
+              bx = tx; by = ty; break;
+            }
+          }
+          const boss = createBossForFloor(state.floor, bx, by);
+          state.enemies.push(boss);
+          SFX.boss();
+          log(`BOSS: ${boss.name}! La scala e' sigillata.`, '#f97316');
+        }
 
         // Fantasmi locali sul piano corrente
         state.ghosts = loadGhosts().filter(g => g.floor === state.floor);
@@ -603,8 +749,9 @@
 
       function computeFOV() {
         const p = state.player;
+        const diff = getDifficulty(state.floor);
         const ratio = p.oil / p.maxOil;
-        const radius = p.oil > 0 ? Math.max(5.5, 5 + ratio * 7.5) : 3.5;
+        const radius = p.oil > 0 ? Math.max(4.5, 4.5 + ratio * 7.5) : 3.2;
 
         for (let y = 0; y < MAP_H; y++) {
           for (let x = 0; x < MAP_W; x++) {
@@ -622,7 +769,7 @@
         }
 
         for (const b of state.braziers) {
-          if (b.lit) addLightSource(b.x, b.y, 7.5, 0.96);
+          if (b.lit) addLightSource(b.x, b.y, diff.brazierRadius, 0.96);
         }
       }
 
@@ -668,11 +815,20 @@
               state.enemies.splice(eIdx, 1);
               p.xp += e.xp;
               state.score += e.xp * 2;
-              SFX.kill(); log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
-              const drop = Math.random();
-              if (drop < 0.35) state.items.push({ x: e.x, y: e.y, type: 'potion', val: 1 });
-              else if (drop < 0.62) state.items.push({ x: e.x, y: e.y, type: 'oil', val: 1 });
-              else state.items.push({ x: e.x, y: e.y, type: 'gold', val: 10 + state.floor * 5 });
+              SFX.kill();
+              if (e.isBoss) {
+                log(`${e.name} sconfitto! La scala si e' sbloccata!`, '#fde047');
+                p.gold += 80 + state.floor * 15;
+                p.potions += 2;
+                p.flasks += 2;
+                state.score += 300;
+              } else {
+                log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
+                const drop = Math.random();
+                if (drop < 0.30) state.items.push({ x: e.x, y: e.y, type: 'potion', val: 1 });
+                else if (drop < 0.56) state.items.push({ x: e.x, y: e.y, type: 'oil', val: 1 });
+                else state.items.push({ x: e.x, y: e.y, type: 'gold', val: 10 + state.floor * 5 });
+              }
               checkLevelUp();
             } else {
               log(`Colpisci ${e.name}: ${dmg}.`, '#4ade80');
@@ -703,15 +859,20 @@
             }
 
             if (state.map[ny][nx] === STAIRS) {
-              state.floor++;
-              SFX.stairs();
-              state.score += 100;
-              log(`Piano -${state.floor}.`, '#67e8f9');
-              generateFloor();
-              computeFOV();
-              updateHUD();
-              syncPlayerNet();
-              return;
+              const boss = getActiveBoss();
+              if (boss) {
+                log(`La scala e' sigillata da ${boss.name}!`, '#f97316');
+              } else {
+                state.floor++;
+                SFX.stairs();
+                state.score += 100;
+                log(`Piano -${state.floor}.`, '#67e8f9');
+                generateFloor();
+                computeFOV();
+                updateHUD();
+                syncPlayerNet();
+                return;
+              }
             }
           } else {
             return;
@@ -752,12 +913,86 @@
         endTurn();
       }
 
+      function processBossTurn(boss) {
+        const p = state.player;
+
+        // 1. Risolve attacco telegrafato
+        if (boss.telegraph && boss.telegraph.length > 0) {
+          const hitPlayer = boss.telegraph.some(t => t.x === p.x && t.y === p.y);
+          // Divoratore di Braci spegne i bracieri colpiti
+          if (boss.pattern === 'slam3x3') {
+            for (const b of state.braziers) {
+              if (b.lit && boss.telegraph.some(t => t.x === b.x && t.y === b.y)) {
+                b.lit = false;
+                log('Un braciere e\' stato spento!', '#f97316');
+              }
+            }
+          }
+          if (hitPlayer) {
+            const dmg = Math.round((boss.atkMax + 3) * 1.4);
+            p.hp -= dmg;
+            SFX.hurt();
+            triggerHitFX(true);
+            log(`${boss.name} ti travolge: -${dmg} HP!`, '#ef4444');
+            if (boss.pattern === 'frostCross') {
+              p.oil = Math.max(0, p.oil - 10);
+              log('Il gelo drena -10 olio!', '#38bdf8');
+            }
+          }
+          boss.telegraph = [];
+          boss.cooldown = boss.enraged ? 2 : 3;
+          return true;
+        }
+
+        // 2. Fase 2 sotto il 50% HP
+        if (!boss.enraged && boss.hp <= boss.maxHp * 0.5) {
+          boss.enraged = true;
+          boss.cooldown = 1;
+          SFX.boss();
+          log(`${boss.name} entra in FURIA!`, '#ef4444');
+          if (boss.pattern === 'lineDash') {
+            // Eco Sovrano evoca 2 Ombre
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+            let spawned = 0;
+            for (const [dx, dy] of dirs) {
+              if (spawned >= 2) break;
+              const sx = boss.x + dx, sy = boss.y + dy;
+              if (state.map[sy] && state.map[sy][sx] === FLOOR && !isOccupied(sx, sy)) {
+                state.enemies.push(createEnemyInstance(ENEMIES[0], sx, sy, state.floor, Math.random));
+                spawned++;
+              }
+            }
+          }
+        }
+
+        // 3. Carica attacco speciale se vicino
+        const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
+        if (boss.cooldown <= 0 && dist <= 6.5) {
+          boss.telegraph = computeBossTelegraph(boss, p);
+          log(`${boss.name} carica un attacco! Spostati!`, '#fca5a5');
+          return true;
+        }
+
+        boss.cooldown--;
+        return false;
+      }
+
       function endTurn() {
         const p = state.player;
-        p.oil = Math.max(0, p.oil - 0.5);
-        if (p.oil <= 0) { p.hp -= 1; SFX.cold(); log('Gelo. -1 HP.', '#38bdf8'); }
+        const diff = getDifficulty(state.floor);
+        p.oil = Math.max(0, p.oil - diff.oilDrain);
+        if (p.oil <= 0) {
+          const coldDmg = state.floor >= 5 ? 2 : 1;
+          p.hp -= coldDmg;
+          SFX.cold();
+          log(`Gelo. -${coldDmg} HP.`, '#38bdf8');
+        }
 
-        for (const e of state.enemies) {
+        // Iteriamo su una copia così eventuali evocazioni del boss non agiscono nello stesso turno
+        const actors = state.enemies.slice();
+        for (const e of actors) {
+          if (e.isBoss && processBossTurn(e)) continue;
+
           const dist = Math.hypot(p.x - e.x, p.y - e.y);
           if (dist < 1.5) {
             const dmg = randInt(e.atkMin, e.atkMax);
@@ -765,7 +1000,10 @@
             SFX.hurt();
             triggerHitFX(true);
             log(`${e.name}: -${dmg} HP.`, '#fb7185');
-          } else if (dist <= 4.5 && state.visible[e.y][e.x]) {
+            if (e.isBoss && e.pattern === 'frostCross') {
+              p.oil = Math.max(0, p.oil - 6);
+            }
+          } else if (dist <= (e.isBoss ? 8.0 : 4.8) && (state.visible[e.y][e.x] || e.isBoss)) {
             const sx = p.x > e.x ? 1 : (p.x < e.x ? -1 : 0);
             const sy = p.y > e.y ? 1 : (p.y < e.y ? -1 : 0);
             const tries = Math.abs(p.x - e.x) >= Math.abs(p.y - e.y) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
@@ -805,8 +1043,6 @@
       }
 
       // ===== Multiplayer tramite relay WebSocket (Cloudflare Worker) =====
-      // Dopo il deploy del relay incolla qui il suo indirizzo, senza https://
-      // es. 'brace-relay.tuo-nome.workers.dev'
       const RELAY_HOST = 'brace-relay.lordcambion-games.workers.dev';
 
       function setNetStatus(msg, ok) {
@@ -969,6 +1205,7 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         const hw = cellW / 2, hh = cellH / 2;
+        const activeBoss = getActiveBoss();
 
         for (let y = 0; y < MAP_H; y++) {
           for (let x = 0; x < MAP_W; x++) {
@@ -980,10 +1217,10 @@
 
             if (!vis) {
               ctx.fillStyle = tile === WALL ? '#23232b' : '#121218';
-              ctx.fillText(tile === STAIRS ? '>' : tile, px, py);
+              ctx.fillText(tile === STAIRS ? (activeBoss ? 'X' : '>') : tile, px, py);
             } else if (tile === STAIRS) {
-              ctx.fillStyle = '#67e8f9';
-              ctx.fillText('>', px, py);
+              ctx.fillStyle = activeBoss ? '#ef4444' : '#67e8f9';
+              ctx.fillText(activeBoss ? 'X' : '>', px, py);
             } else if (tile === WALL) {
               ctx.fillStyle = lightColor(Math.min(1, lv * 0.96));
               ctx.fillText('#', px, py);
@@ -991,6 +1228,17 @@
               ctx.fillStyle = lightColor(Math.min(1, lv * 0.85));
               ctx.fillText(lv > 0.58 ? ':' : '.', px, py);
             }
+          }
+        }
+
+        // Attacchi telegrafati del boss
+        if (activeBoss && activeBoss.telegraph && activeBoss.telegraph.length > 0) {
+          const pulse = 0.22 + 0.14 * Math.sin(time * 12);
+          for (const t of activeBoss.telegraph) {
+            ctx.fillStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+            ctx.fillRect(t.x * cellW, t.y * cellH, cellW, cellH);
+            ctx.fillStyle = '#fecaca';
+            ctx.fillText('!', t.x * cellW + hw, t.y * cellH + hh);
           }
         }
 
@@ -1017,11 +1265,18 @@
           ctx.fillText(it.type === 'potion' ? 'p' : (it.type === 'oil' ? 'o' : '$'), px, py);
         }
 
-        // Nemici
+        // Nemici e Boss
         for (const e of state.enemies) {
-          if (!state.visible[e.y][e.x]) continue;
-          ctx.fillStyle = e.color;
-          ctx.fillText(e.char, e.x * cellW + hw, e.y * cellH + hh);
+          if (!state.visible[e.y][e.x] && !e.isBoss) continue;
+          if (e.isBoss) {
+            ctx.fillStyle = e.enraged ? '#ef4444' : e.color;
+            ctx.font = `800 ${Math.floor(fontSize * 1.15)}px 'JetBrains Mono', 'Courier New', monospace`;
+            ctx.fillText(e.char, e.x * cellW + hw, e.y * cellH + hh);
+            ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
+          } else {
+            ctx.fillStyle = e.color;
+            ctx.fillText(e.char, e.x * cellW + hw, e.y * cellH + hh);
+          }
         }
 
         // Alleato P2
@@ -1099,7 +1354,7 @@
       document.getElementById('btnDisconnectNet').addEventListener('click', disconnectNet);
 
       document.getElementById('btnHostRoom').addEventListener('click', () => {
-        const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // niente 0/O, 1/I/L
+        const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
         let code = '';
         for (let i = 0; i < 4; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
         const tag = (document.getElementById('inputTag').value || 'HOST').toUpperCase();
@@ -1137,8 +1392,7 @@
       btnPad.addEventListener('click', () => { opts.pad = !opts.pad; saveOpts(); applyOpts(); });
       applyOpts();
 
-      // Controllo touch: tocca a destra/sinistra/sopra/sotto del personaggio per muoverti.
-      // Tenendo premuto il personaggio continua a camminare; toccando il personaggio attendi.
+      // Controllo touch
       (function () {
         let dir = null, timer = null;
         const dirFromEvent = (e) => {
@@ -1205,7 +1459,7 @@
     })();
   </script>
 </body>
-  <audio id="brace-music" src="brace_soundtrack.mp3" loop preload="auto"></audio>
+<audio id="brace-music" src="brace_soundtrack.mp3" loop preload="auto"></audio>
 <button id="brace-music-btn" style="position:fixed;right:12px;bottom:12px;background:#000;color:#aaa;border:1px solid #555;font-family:monospace;padding:6px 10px;cursor:pointer;z-index:99">[ MUSICA: ON ]</button>
 <script>
 (function () {
