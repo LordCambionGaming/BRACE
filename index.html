@@ -400,6 +400,27 @@
         return min + Math.floor(rng() * (max - min + 1));
       }
 
+
+      // ===== Effetti sonori sintetizzati (WebAudio, nessun file) =====
+      let sfxCtx=null;
+      function sfxAc(){ if(!sfxCtx) sfxCtx=new (window.AudioContext||window.webkitAudioContext)(); if(sfxCtx.state==='suspended') sfxCtx.resume(); return sfxCtx; }
+      function sfxTone(f0,f1,dur,type,vol){ try{ const c=sfxAc(),o=c.createOscillator(),g=c.createGain(); o.type=type||'square'; o.frequency.setValueAtTime(f0,c.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),c.currentTime+dur); g.gain.setValueAtTime(vol||0.08,c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+dur); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+dur);}catch(e){} }
+      function sfxNoise(dur,vol,fc){ try{ const c=sfxAc(),b=c.createBuffer(1,c.sampleRate*dur,c.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length); const s=c.createBufferSource(); s.buffer=b; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=fc||800; const g=c.createGain(); g.gain.value=vol||0.12; s.connect(f).connect(g).connect(c.destination); s.start();}catch(e){} }
+      const SFX={
+        step(){ sfxNoise(0.05,0.025,500); },
+        hit(){ sfxNoise(0.12,0.15,1400); sfxTone(220,70,0.12,'square',0.06); },
+        hurt(){ sfxTone(160,55,0.22,'sawtooth',0.11); sfxNoise(0.15,0.09,700); },
+        kill(){ sfxTone(420,60,0.35,'sawtooth',0.09); sfxNoise(0.3,0.11,900); },
+        gold(){ sfxTone(1320,1320,0.07,'sine',0.07); setTimeout(()=>sfxTone(1760,1760,0.12,'sine',0.07),60); },
+        potion(){ sfxTone(520,880,0.25,'sine',0.08); },
+        oil(){ sfxTone(300,520,0.3,'triangle',0.08); },
+        brazier(){ sfxNoise(0.7,0.09,600); sfxTone(196,392,0.6,'triangle',0.06); },
+        stairs(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.22,'triangle',0.08),i*130)); },
+        levelup(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.2,'square',0.05),i*110)); },
+        cold(){ sfxTone(880,840,0.3,'sine',0.04); },
+        death(){ sfxTone(220,36,1.4,'sawtooth',0.13); sfxNoise(1.2,0.09,400); }
+      };
+
       function log(msg, color = '#d4d4d8') {
         state.logs.push({ msg, color });
         if (state.logs.length > 3) state.logs.shift();
@@ -641,12 +662,13 @@
             const e = state.enemies[eIdx];
             const dmg = randInt(p.atkMin, p.atkMax);
             e.hp -= dmg;
+            SFX.hit();
             triggerHitFX(false);
             if (e.hp <= 0) {
               state.enemies.splice(eIdx, 1);
               p.xp += e.xp;
               state.score += e.xp * 2;
-              log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
+              SFX.kill(); log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
               const drop = Math.random();
               if (drop < 0.35) state.items.push({ x: e.x, y: e.y, type: 'potion', val: 1 });
               else if (drop < 0.62) state.items.push({ x: e.x, y: e.y, type: 'oil', val: 1 });
@@ -656,15 +678,16 @@
               log(`Colpisci ${e.name}: ${dmg}.`, '#4ade80');
             }
           } else if (state.map[ny][nx] !== WALL) {
+            SFX.step();
             p.x = nx;
             p.y = ny;
 
             for (let i = state.items.length - 1; i >= 0; i--) {
               const it = state.items[i];
               if (it.x === p.x && it.y === p.y) {
-                if (it.type === 'potion') { p.potions++; log('Pozione.', '#f87171'); }
-                else if (it.type === 'oil') { p.flasks++; log('Olio.', '#fcd34d'); }
-                else { p.gold += it.val; state.score += it.val; log(`+${it.val} oro.`, '#fde047'); }
+                if (it.type === 'potion') { p.potions++; SFX.potion(); log('Pozione.', '#f87171'); }
+                else if (it.type === 'oil') { p.flasks++; SFX.oil(); log('Olio.', '#fcd34d'); }
+                else { p.gold += it.val; state.score += it.val; SFX.gold(); log(`+${it.val} oro.`, '#fde047'); }
                 state.items.splice(i, 1);
               }
             }
@@ -675,12 +698,13 @@
                 p.oil = Math.min(p.maxOil, p.oil + 35);
                 p.hp = Math.min(p.maxHp, p.hp + 20);
                 state.score += 30;
-                log('Braciere acceso. +20 HP, +35 olio.', '#fde4a6');
+                SFX.brazier(); log('Braciere acceso. +20 HP, +35 olio.', '#fde4a6');
               }
             }
 
             if (state.map[ny][nx] === STAIRS) {
               state.floor++;
+              SFX.stairs();
               state.score += 100;
               log(`Piano -${state.floor}.`, '#67e8f9');
               generateFloor();
@@ -704,7 +728,7 @@
           p.nextXp = Math.round(p.nextXp * 1.4);
           p.maxHp += 15; p.hp = p.maxHp;
           p.atkMin += 2; p.atkMax += 2;
-          log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80');
+          SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80');
         }
       }
 
@@ -712,7 +736,7 @@
         if (!state.started || state.over) return;
         const p = state.player;
         if (p.potions <= 0) return log('Nessuna pozione.', '#737373');
-        p.potions--;
+        p.potions--; SFX.potion();
         p.hp = Math.min(p.maxHp, p.hp + 40);
         log('Pozione. +40 HP.', '#4ade80');
         endTurn();
@@ -722,7 +746,7 @@
         if (!state.started || state.over) return;
         const p = state.player;
         if (p.flasks <= 0) return log('Nessun olio.', '#737373');
-        p.flasks--;
+        p.flasks--; SFX.oil();
         p.oil = Math.min(p.maxOil, p.oil + 50);
         log('Olio. +50.', '#fde4a6');
         endTurn();
@@ -731,13 +755,14 @@
       function endTurn() {
         const p = state.player;
         p.oil = Math.max(0, p.oil - 0.5);
-        if (p.oil <= 0) { p.hp -= 1; log('Gelo. -1 HP.', '#38bdf8'); }
+        if (p.oil <= 0) { p.hp -= 1; SFX.cold(); log('Gelo. -1 HP.', '#38bdf8'); }
 
         for (const e of state.enemies) {
           const dist = Math.hypot(p.x - e.x, p.y - e.y);
           if (dist < 1.5) {
             const dmg = randInt(e.atkMin, e.atkMax);
             p.hp -= dmg;
+            SFX.hurt();
             triggerHitFX(true);
             log(`${e.name}: -${dmg} HP.`, '#fb7185');
           } else if (dist <= 4.5 && state.visible[e.y][e.x]) {
@@ -760,7 +785,7 @@
 
         if (p.hp <= 0) {
           p.hp = 0;
-          state.over = true;
+          state.over = true; SFX.death();
           const tag = (document.getElementById('inputTag').value || loadSave().tag || 'ERRANTE').toUpperCase();
           saveGhost({ x: p.x, y: p.y, floor: state.floor, tag });
           const saved = saveStats(state.score, state.floor, p.gold, tag);
