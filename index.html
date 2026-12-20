@@ -126,6 +126,9 @@
     </div>
   </header>
 
+  <!-- classifica gara -->
+  <div id="raceBar" class="hidden bg-[#06090d] border-b border-cyan-500/30 px-3 py-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[11px] z-10 shrink-0"></div>
+
   <!-- barra HP boss -->
   <div id="bossBarWrap" class="hidden bg-[#0a0608] border-b border-red-500/40 px-4 py-1.5 flex items-center gap-3 text-xs z-10 shrink-0">
     <span id="bossName" class="font-extrabold tracking-[0.18em] text-red-400 uppercase whitespace-nowrap">BOSS</span>
@@ -189,6 +192,11 @@
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white outline-none focus:border-[#fde4a6]" />
       </div>
 
+      <div class="flex flex-col gap-1.5">
+        <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
+        <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: vince chi fa pi&ugrave; punti</button>
+      </div>
+
       <div class="grid grid-cols-2 gap-2">
         <button id="btnHostRoom" class="btn-amber py-2.5 rounded-xl font-bold cursor-pointer">CREA STANZA</button>
         <button id="btnDisconnectNet" class="border border-neutral-700 text-neutral-300 py-2.5 rounded-xl font-bold cursor-pointer hover:border-red-400 hover:text-red-300">DISCONNETTI</button>
@@ -231,6 +239,16 @@
         <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
       </div>
+    </div>
+  </div>
+
+  <!-- risultato gara -->
+  <div id="raceOverlay" class="fixed inset-0 z-[35] hidden items-center justify-center bg-black/85 p-4">
+    <div class="panel border rounded-2xl px-7 py-7 max-w-xs w-full text-center flex flex-col gap-5">
+      <div id="raceTitle" class="font-extrabold tracking-[0.22em] text-lg"></div>
+      <div id="raceSub" class="text-[11px] text-neutral-400"></div>
+      <div id="raceRows" class="flex flex-col gap-2 text-xs border-y border-neutral-800 py-4"></div>
+      <button id="btnRaceOk" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">ANCORA</button>
     </div>
   </div>
 
@@ -318,10 +336,13 @@
       let lastTs = 0;
 
       // Stato multiplayer (isolato per non bloccare mai il single-player)
+      const race = { done: false };
+      let goalChoice = 'endless';
       const net = {
         conn: null,
         paired: false,
         runSeed: null,
+        goal: null,
         role: null, // 'host' | 'client' | null
         roomCode: '',
         remote: null, // { tag, x, y, floor, hp, oil }
@@ -482,6 +503,7 @@
       }
 
       function updateHUD() {
+        renderRaceBar();
         const p = state.player;
         const saved = loadSave();
         document.getElementById('hudFloor').textContent = `-${state.floor}`;
@@ -786,16 +808,117 @@
         try { net.conn.send(JSON.stringify(payload)); } catch (e) {}
       }
 
-      function syncPlayerNet() {
+      // ===== Gara (versus) =====
+      function goalLabel(g) { return g === 'endless' ? 'ENDLESS' : `PIANO -${g}`; }
+      function raceKey(floor, score) {
+        return net.goal === 'endless' ? score : floor * 1000000 + score;
+      }
+      function myTag() {
+        return (document.getElementById('inputTag').value || loadSave().tag || (net.role === 'host' ? 'HOST' : 'P2')).toUpperCase();
+      }
+
+      // Solo l'host decide il vincitore, cosi' non ci sono verdetti contrastanti.
+      function checkRace(trigger) {
+        if (net.role !== 'host' || !net.paired || race.done || !state.started || !net.goal) return;
+        const r = net.remote;
+        if (!r || !r.started) return;
+        const me = { floor: state.floor, score: state.score };
+        const them = { floor: r.floor || 1, score: r.score || 0 };
+        const meDead = state.player.hp <= 0, themDead = !!r.dead;
+        let winner = null;
+        if (typeof net.goal === 'number') {
+          if (trigger === 'me' && me.floor >= net.goal) winner = 'host';
+          else if (trigger === 'them' && them.floor >= net.goal) winner = 'client';
+        }
+        if (!winner) {
+          const km = raceKey(me.floor, me.score), kt = raceKey(them.floor, them.score);
+          if (meDead && themDead) winner = km > kt ? 'host' : (kt > km ? 'client' : 'draw');
+          else if (meDead && kt > km) winner = 'client';
+          else if (themDead && km > kt) winner = 'host';
+        }
+        if (winner) finishRace(winner);
+      }
+
+      function finishRace(winner) {
+        const r = net.remote || {};
+        const res = {
+          type: 'race_end', winner: winner, goal: net.goal,
+          host: { tag: myTag(), floor: state.floor, score: state.score },
+          client: { tag: (r.tag || 'P2'), floor: r.floor || 1, score: r.score || 0 }
+        };
+        sendNet(res);
+        showRaceResult(res);
+      }
+
+      function showRaceResult(res) {
+        if (race.done) return;
+        race.done = true;
+        state.over = true;
+        const mine = net.role === 'host' ? res.host : res.client;
+        const other = net.role === 'host' ? res.client : res.host;
+        if (state.player && state.player.hp > 0) {
+          saveStats(state.score, state.floor, state.player.gold, mine.tag);
+        }
+        const title = document.getElementById('raceTitle');
+        const verdict = res.winner === 'draw' ? 'PAREGGIO' : (res.winner === net.role ? 'VITTORIA' : 'SCONFITTA');
+        title.textContent = verdict;
+        title.style.color = verdict === 'VITTORIA' ? '#4ade80' : (verdict === 'SCONFITTA' ? '#f87171' : '#fde4a6');
+        document.getElementById('raceSub').textContent = `Obiettivo: ${goalLabel(res.goal)}`;
+        const rows = document.getElementById('raceRows');
+        rows.textContent = '';
+        [[mine, 'TU', net.role], [other, other.tag, net.role === 'host' ? 'client' : 'host']].forEach(function (it) {
+          const row = document.createElement('div');
+          row.className = 'flex justify-between gap-3';
+          const left = document.createElement('span');
+          left.textContent = (res.winner === it[2] ? '\u2605 ' : '') + it[1];
+          left.style.color = it[1] === 'TU' ? '#fde4a6' : '#67e8f9';
+          const right = document.createElement('strong');
+          right.className = 'text-white';
+          right.textContent = `-${it[0].floor} \u00b7 ${it[0].score} pt`;
+          row.appendChild(left); row.appendChild(right);
+          rows.appendChild(row);
+        });
+        const ov = document.getElementById('raceOverlay');
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+        log(`GARA: ${verdict}.`, '#fde047');
+        updateHUD();
+      }
+
+      function renderRaceBar() {
+        const bar = document.getElementById('raceBar');
+        if (!net.paired || !net.goal) { bar.classList.add('hidden'); return; }
+        bar.classList.remove('hidden');
+        bar.textContent = '';
+        const add = (txt, color, bold) => {
+          const sp = document.createElement('span');
+          sp.textContent = txt; sp.style.color = color;
+          if (bold) sp.style.fontWeight = '700';
+          bar.appendChild(sp);
+        };
+        add('GARA', '#fbbf24', true);
+        add(net.goal === 'endless' ? 'ENDLESS: chi fa pi\u00f9 punti' : `primo al piano -${net.goal}`, '#a3a3a3');
+        const r = net.remote;
+        const rows = [{ name: 'TU', floor: state.floor, score: state.score, me: true }];
+        if (r && r.started) rows.push({ name: String(r.tag || 'P2').slice(0, 12), floor: r.floor || 1, score: r.score || 0, dead: !!r.dead });
+        rows.sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score) || (b.me ? 1 : -1));
+        rows.forEach((row, i) => {
+          add(`${i + 1}\u00b0 ${row.name} -${row.floor} \u00b7 ${row.score} pt${row.dead ? ' \u2020' : ''}`, row.me ? '#fde4a6' : '#67e8f9', i === 0);
+        });
+        if (!(r && r.started)) add('(l\'altro non \u00e8 ancora partito)', '#737373');
+      }
+
+      function syncPlayerNet(force) {
+        checkRace('me');
         const now = performance.now();
-        if (now - net.lastSync < 60) return;
+        if (!force && now - net.lastSync < 60) return;
         net.lastSync = now;
         const p = state.player;
         sendNet({
           type: 'state',
           tag: (document.getElementById('inputTag').value || loadSave().tag || 'P2').toUpperCase(),
           x: p.x, y: p.y, floor: state.floor, seed: state.seed,
-          hp: p.hp, oil: p.oil
+          hp: p.hp, oil: p.oil,
+          score: state.score, dead: p.hp <= 0, started: state.started
         });
       }
 
@@ -1043,7 +1166,7 @@
 
         computeFOV();
         updateHUD();
-        syncPlayerNet();
+        syncPlayerNet(p.hp <= 0);
       }
 
       // ===== Multiplayer tramite relay WebSocket (Cloudflare Worker) =====
@@ -1060,7 +1183,12 @@
           net.remote = data;
           computeFOV();
           updateHUD();
+          checkRace('them');
+        } else if (data.type === 'race_end' && net.role === 'client') {
+          showRaceResult(data);
         } else if (data.type === 'run' && net.role === 'client') {
+          if (data.goal !== undefined) net.goal = data.goal;
+          if (data.seed !== net.runSeed) race.done = false;
           net.runSeed = data.seed;
           if (state.started && !state.over && state.runSeed !== data.seed) {
             state.runSeed = data.seed;
@@ -1083,6 +1211,8 @@
         net.roomCode = '';
         net.paired = false;
         net.runSeed = null;
+        net.goal = null;
+        race.done = false;
         const c = net.conn;
         net.conn = null;
         if (c) { try { c.close(); } catch (e) {} }
@@ -1109,6 +1239,7 @@
         net.role = role;
         net.roomCode = room;
         net.paired = false;
+        net.goal = (role === 'host') ? goalChoice : null;
         net.runSeed = (role === 'host') ? ((state.started && state.runSeed) ? state.runSeed : randomSeed()) : null;
 
         const openTimer = setTimeout(() => {
@@ -1122,7 +1253,7 @@
         ws.onopen = () => {
           clearTimeout(openTimer);
           if (net.conn !== ws) return;
-          setNetStatus(role === 'host' ? `Codice: ${room} (in attesa del giocatore...)` : `Entrato in ${room}...`, true);
+          setNetStatus(role === 'host' ? `Codice: ${room} · ${goalLabel(goalChoice)} (in attesa del giocatore...)` : `Entrato in ${room}...`, true);
         };
 
         ws.onmessage = (ev) => {
@@ -1144,7 +1275,7 @@
             net.paired = true;
             setNetStatus(`Connesso (${room}).`, true);
             if (net.role === 'host') {
-              sendNet({ type: 'run', seed: (state.started && state.runSeed) ? state.runSeed : net.runSeed });
+              sendNet({ type: 'run', goal: net.goal, seed: (state.started && state.runSeed) ? state.runSeed : net.runSeed });
             }
             syncPlayerNet();
           } else if (data.type === '_left') {
@@ -1324,6 +1455,9 @@
         state.logs = [];
         state.player = resetPlayer();
 
+        race.done = false;
+        const rov = document.getElementById('raceOverlay');
+        rov.classList.add('hidden'); rov.classList.remove('flex');
         startOverlay.classList.add('hidden');
         gameOverOverlay.classList.add('hidden');
         gameOverOverlay.classList.remove('flex');
@@ -1334,7 +1468,7 @@
           state.runSeed = randomSeed();
           if (net.role === 'host') {
             net.runSeed = state.runSeed;
-            sendNet({ type: 'run', seed: state.runSeed });
+            sendNet({ type: 'run', goal: net.goal, seed: state.runSeed });
           }
         }
         generateFloor();
@@ -1345,6 +1479,26 @@
       }
 
       // Eventi UI
+      // Obiettivo della gara (host) e chiusura risultato
+      const GOALS = ['endless', 5, 10, 15];
+      const btnGoal = document.getElementById('btnGoal');
+      function paintGoal() {
+        btnGoal.textContent = goalChoice === 'endless'
+          ? 'ENDLESS: vince chi fa pi\u00f9 punti'
+          : `PRIMO AL PIANO -${goalChoice}`;
+      }
+      btnGoal.addEventListener('click', () => {
+        goalChoice = GOALS[(GOALS.indexOf(goalChoice) + 1) % GOALS.length];
+        paintGoal();
+      });
+      paintGoal();
+      document.getElementById('btnRaceOk').addEventListener('click', () => {
+        const rov = document.getElementById('raceOverlay');
+        rov.classList.add('hidden'); rov.classList.remove('flex');
+        gameOverOverlay.classList.add('hidden'); gameOverOverlay.classList.remove('flex');
+        state.started = false;
+        startOverlay.classList.remove('hidden');
+      });
       document.getElementById('btnStart').addEventListener('click', startGame);
       document.getElementById('btnRestart').addEventListener('click', startGame);
       document.getElementById('btnPotion').addEventListener('click', usePotion);
@@ -1503,10 +1657,12 @@
         '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
-      { t: 'MULTIPLAYER', h:
-        '<p>Premi ' + C('#fff', 'STANZA P2P') + ' (o P2P in alto). Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro lo incolla e preme ' + C('#fff', 'ENTRA') + '.</p>' +
-        '<p>Le mappe sono uguali per tutti e due, e l&apos;altro giocatore compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
-        '<p class="text-neutral-500">Nemici e oggetti non sono ancora condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
+      { t: 'MULTIPLAYER E GARA', h:
+        '<p>Premi ' + C('#fff', 'STANZA P2P') + ' (o P2P in alto). Chi crea la stanza sceglie l&apos;' + C('#fbbf24', 'obiettivo della gara') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro lo incolla e preme ' + C('#fff', 'ENTRA') + '.</p>' +
+        '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
+        '<p>' + C('#fff', 'Endless:') + ' vince chi fa pi&ugrave; punti. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
+        '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
+        '<p class="text-neutral-500">Nemici e oggetti non sono condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
     ];
 
     var modal = document.getElementById('tutModal');
