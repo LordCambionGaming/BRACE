@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BRACE</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 
@@ -280,10 +279,10 @@
       let time = 0;
       let lastTs = 0;
 
-      // Stato PeerJS (isolato per non bloccare mai il single-player)
+      // Stato multiplayer (isolato per non bloccare mai il single-player)
       const net = {
-        peer: null,
         conn: null,
+        paired: false,
         role: null, // 'host' | 'client' | null
         roomCode: '',
         remote: null, // { tag, x, y, floor, hp, oil }
@@ -591,8 +590,8 @@
       }
 
       function sendNet(payload) {
-        if (!net.conn || !net.conn.open) return;
-        try { net.conn.send(payload); } catch (e) {}
+        if (!net.conn || net.conn.readyState !== 1 || !net.paired) return;
+        try { net.conn.send(JSON.stringify(payload)); } catch (e) {}
       }
 
       function syncPlayerNet() {
@@ -761,97 +760,129 @@
         syncPlayerNet();
       }
 
-      // PeerJS Multiplayer P2P
+      // ===== Multiplayer tramite relay WebSocket (Cloudflare Worker) =====
+      // Dopo il deploy del relay incolla qui il suo indirizzo, senza https://
+      // es. 'brace-relay.tuo-nome.workers.dev'
+      const RELAY_HOST = 'brace-relay.lordcambion-games.workers.dev';
+
       function setNetStatus(msg, ok) {
         netStatus.textContent = msg;
         netDot.className = 'inline-block w-2 h-2 rounded-full ml-1 align-middle ' + (ok ? 'bg-emerald-400' : 'bg-neutral-500');
       }
 
-      function bindConnection(conn) {
-        net.conn = conn;
-        conn.on('open', () => {
-          setNetStatus(`Connesso (${net.roomCode}).`, true);
-          if (net.role === 'host' && state.started) {
-            sendNet({ type: 'floor', floor: state.floor, seed: state.seed });
-          }
-          syncPlayerNet();
-        });
-        conn.on('data', (data) => {
-          if (!data || !data.type) return;
-          if (data.type === 'state') {
-            net.remote = data;
-            computeFOV();
-            updateHUD();
-          } else if (data.type === 'floor' && net.role === 'client') {
-            state.floor = data.floor;
-            generateFloor(data.seed);
-            log(`P2 -> Piano -${state.floor}.`, '#67e8f9');
-            updateHUD();
-          } else if (data.type === 'ghost') {
-            saveGhost({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
-            if (data.floor === state.floor) {
-              state.ghosts.push({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
-            }
-            log(`Eco: ${data.tag || 'P2'} (-${data.floor}).`, '#94a3b8');
-          }
-        });
-        conn.on('close', () => {
-          net.remote = null;
-          setNetStatus('P2 disconnesso.', false);
+      function handleGameMessage(data) {
+        if (!data || !data.type) return;
+        if (data.type === 'state') {
+          net.remote = data;
           computeFOV();
           updateHUD();
-        });
+        } else if (data.type === 'floor' && net.role === 'client') {
+          state.floor = data.floor;
+          generateFloor(data.seed);
+          log(`P2 -> Piano -${state.floor}.`, '#67e8f9');
+          updateHUD();
+        } else if (data.type === 'ghost') {
+          saveGhost({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
+          if (data.floor === state.floor) {
+            state.ghosts.push({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
+          }
+          log(`Eco: ${data.tag || 'P2'} (-${data.floor}).`, '#94a3b8');
+        }
       }
 
       function disconnectNet() {
         net.remote = null;
         net.role = null;
         net.roomCode = '';
-        if (net.conn) { try { net.conn.close(); } catch (e) {} net.conn = null; }
-        if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
+        net.paired = false;
+        const c = net.conn;
+        net.conn = null;
+        if (c) { try { c.close(); } catch (e) {} }
         setNetStatus('Offline. Il single-player resta attivo.', false);
         computeFOV();
         updateHUD();
       }
 
-      // Server ICE: STUN + TURN (relay quando la connessione diretta non e' possibile).
-      // Open Relay e' un TURN pubblico gratuito: va bene per testare.
-      // Per un uso stabile crea un account gratuito su metered.ca e sostituisci host/username/credential.
-      const ICE_CONFIG = {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:openrelay.metered.ca:80' },
-          {
-            urls: [
-              'turn:openrelay.metered.ca:80',
-              'turn:openrelay.metered.ca:443',
-              'turn:openrelay.metered.ca:443?transport=tcp',
-              'turns:openrelay.metered.ca:443?transport=tcp'
-            ],
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          }
-        ]
-      };
-
-      function initPeer(id, onReady) {
-        if (typeof Peer === 'undefined') {
-          setNetStatus('PeerJS non disponibile. Single-player attivo.', false);
+      function connectRelay(room, role) {
+        disconnectNet();
+        if (RELAY_HOST.startsWith('INSERISCI')) {
+          setNetStatus('Server multiplayer non configurato (manca RELAY_HOST).', false);
           return;
         }
-        disconnectNet();
+        setNetStatus('Connessione al server...', false);
+        let ws;
         try {
-          const peer = new Peer(id || undefined, { config: ICE_CONFIG });
-          net.peer = peer;
-          peer.on('open', (peerId) => onReady(peer, peerId));
-          peer.on('connection', (conn) => bindConnection(conn));
-          peer.on('error', (err) => {
-            setNetStatus(`Errore P2P: ${err.type || 'rete'}.`, false);
-          });
+          ws = new WebSocket(`wss://${RELAY_HOST}/parties/main/${encodeURIComponent(room)}?role=${role}`);
         } catch (e) {
-          setNetStatus('Impossibile avviare P2P.', false);
+          setNetStatus('Impossibile avviare il multiplayer.', false);
+          return;
         }
+        net.conn = ws;
+        net.role = role;
+        net.roomCode = room;
+        net.paired = false;
+
+        const openTimer = setTimeout(() => {
+          if (ws.readyState !== 1 && net.conn === ws) {
+            setNetStatus('Server non raggiungibile. Controlla RELAY_HOST e la rete.', false);
+            net.conn = null;
+            try { ws.close(); } catch (e) {}
+          }
+        }, 10000);
+
+        ws.onopen = () => {
+          clearTimeout(openTimer);
+          if (net.conn !== ws) return;
+          setNetStatus(role === 'host' ? `Codice: ${room} (in attesa del giocatore...)` : `Entrato in ${room}...`, true);
+        };
+
+        ws.onmessage = (ev) => {
+          if (net.conn !== ws) return;
+          let data;
+          try { data = JSON.parse(ev.data); } catch (e) { return; }
+          if (!data || !data.type) return;
+          if (data.type === '_error') {
+            const msgs = {
+              notfound: 'Stanza non trovata: controlla il codice (l\'host deve aver creato la stanza).',
+              busy: 'Codice gia\' in uso: creane un altro.',
+              full: 'Stanza piena.'
+            };
+            setNetStatus(msgs[data.reason] || 'Errore del server multiplayer.', false);
+            net.conn = null;
+            net.role = null;
+            try { ws.close(); } catch (e) {}
+          } else if (data.type === '_joined') {
+            net.paired = true;
+            setNetStatus(`Connesso (${room}).`, true);
+            if (net.role === 'host' && state.started) {
+              sendNet({ type: 'floor', floor: state.floor, seed: state.seed });
+            }
+            syncPlayerNet();
+          } else if (data.type === '_left') {
+            net.paired = false;
+            net.remote = null;
+            setNetStatus(role === 'host' ? `P2 disconnesso. Codice ancora valido: ${room}` : 'L\'host ha lasciato la stanza.', false);
+            computeFOV();
+            updateHUD();
+          } else {
+            handleGameMessage(data);
+          }
+        };
+
+        ws.onerror = () => {
+          if (net.conn === ws) setNetStatus('Errore di rete verso il server multiplayer.', false);
+        };
+
+        ws.onclose = () => {
+          clearTimeout(openTimer);
+          if (net.conn !== ws) return;
+          net.conn = null;
+          net.paired = false;
+          net.remote = null;
+          setNetStatus('Connessione al server persa.', false);
+          computeFOV();
+          updateHUD();
+        };
       }
 
       function lightColor(val) {
@@ -1013,13 +1044,9 @@
         const code = Math.random().toString(36).substring(2, 6).toUpperCase();
         const tag = (document.getElementById('inputTag').value || 'HOST').toUpperCase();
         saveStats(state.score, state.floor, state.player ? state.player.gold : 0, tag);
-        setNetStatus('Creazione stanza...', false);
-        initPeer(ROOM_PREFIX + code, (_, peerId) => {
-          net.role = 'host';
-          net.roomCode = peerId;
-          document.getElementById('inputRoomCode').value = peerId;
-          setNetStatus(`Codice: ${peerId}`, true);
-        });
+        const room = ROOM_PREFIX + code;
+        document.getElementById('inputRoomCode').value = room;
+        connectRelay(room, 'host');
       });
 
       document.getElementById('btnJoinRoom').addEventListener('click', () => {
@@ -1028,18 +1055,7 @@
         const target = raw.startsWith(ROOM_PREFIX) ? raw : ROOM_PREFIX + raw;
         const tag = (document.getElementById('inputTag').value || 'P2').toUpperCase();
         saveStats(state.score, state.floor, state.player ? state.player.gold : 0, tag);
-        setNetStatus(`Connessione a ${target}...`, false);
-        initPeer(undefined, (peer) => {
-          net.role = 'client';
-          net.roomCode = target;
-          const conn = peer.connect(target, { reliable: true });
-          bindConnection(conn);
-          const joinTimer = setTimeout(() => {
-            if (!conn.open) setNetStatus('Timeout: connessione non riuscita (codice errato o rete bloccata).', false);
-          }, 20000);
-          conn.on('open', () => clearTimeout(joinTimer));
-          conn.on('error', (e) => setNetStatus('Errore connessione: ' + ((e && e.type) || e), false));
-        });
+        connectRelay(target, 'client');
       });
 
       document.querySelectorAll('.dpad-btn').forEach(btn => {
