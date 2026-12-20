@@ -116,6 +116,8 @@
       <button id="btnOil" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
         [O] <strong id="hudFlasks" class="text-white">3</strong>
       </button>
+      <button id="btnFx" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
+      <button id="btnPad" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
       <button id="btnNetToggle" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
         P2P <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
       </button>
@@ -139,7 +141,7 @@
     <div id="hitFlash" class="pointer-events-none fixed inset-0 bg-red-600/0 transition-opacity duration-100 z-10"></div>
 
     <!-- d-pad touch screen -->
-    <div class="fixed bottom-24 right-3 z-20 grid grid-cols-3 gap-1.5 md:hidden opacity-90">
+    <div id="dpad" class="fixed bottom-24 right-3 z-20 grid grid-cols-3 gap-1.5 md:hidden opacity-90">
       <div></div>
       <button class="dpad-btn" data-dx="0" data-dy="-1" aria-label="Su">&#9650;</button>
       <div></div>
@@ -283,6 +285,7 @@
       const net = {
         conn: null,
         paired: false,
+        runSeed: null,
         role: null, // 'host' | 'client' | null
         roomCode: '',
         remote: null, // { tag, x, y, floor, hp, oil }
@@ -337,11 +340,25 @@
         } catch (e) {}
       }
 
+      // Opzioni salvate: effetti (neve, tremolio, flash) e d-pad su schermo
+      const OPTS_KEY = 'brace_opts_v1';
+      const opts = (() => {
+        const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        let o = null;
+        try { o = JSON.parse(localStorage.getItem(OPTS_KEY)); } catch (e) {}
+        return {
+          fx: (o && typeof o.fx === 'boolean') ? o.fx : !coarse,
+          pad: (o && typeof o.pad === 'boolean') ? o.pad : false
+        };
+      })();
+      function saveOpts() { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} }
+
       let state = {
         started: false,
         over: false,
         floor: 1,
         seed: 1,
+        runSeed: 0,
         score: 0,
         map: [],
         explored: [],
@@ -367,6 +384,8 @@
         };
       }
 
+      function randomSeed() { return Math.floor(Math.random() * 900000) + 100000; }
+
       // PRNG deterministico così host e client condividono lo stesso piano
       function mulberry32(a) {
         return function () {
@@ -391,6 +410,7 @@
       }
 
       function triggerHitFX(isPlayer) {
+        if (!opts.fx) return;
         if (isPlayer) {
           hitFlash.style.backgroundColor = 'rgba(220, 38, 38, 0.22)';
           setTimeout(() => { hitFlash.style.backgroundColor = 'rgba(220, 38, 38, 0)'; }, 110);
@@ -442,7 +462,7 @@
       }
 
       function generateFloor(customSeed) {
-        const seed = customSeed || (Math.floor(Math.random() * 900000) + 100000);
+        const seed = customSeed || state.runSeed || (Math.floor(Math.random() * 900000) + 100000);
         state.seed = seed;
         const rng = mulberry32(seed + state.floor * 7919);
 
@@ -664,7 +684,6 @@
               state.score += 100;
               log(`Piano -${state.floor}.`, '#67e8f9');
               generateFloor();
-              sendNet({ type: 'floor', floor: state.floor, seed: state.seed });
               computeFOV();
               updateHUD();
               syncPlayerNet();
@@ -776,11 +795,14 @@
           net.remote = data;
           computeFOV();
           updateHUD();
-        } else if (data.type === 'floor' && net.role === 'client') {
-          state.floor = data.floor;
-          generateFloor(data.seed);
-          log(`P2 -> Piano -${state.floor}.`, '#67e8f9');
-          updateHUD();
+        } else if (data.type === 'run' && net.role === 'client') {
+          net.runSeed = data.seed;
+          if (state.started && !state.over && state.runSeed !== data.seed) {
+            state.runSeed = data.seed;
+            generateFloor();
+            log('Mappa sincronizzata con l\'host.', '#67e8f9');
+            updateHUD();
+          }
         } else if (data.type === 'ghost') {
           saveGhost({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
           if (data.floor === state.floor) {
@@ -795,6 +817,7 @@
         net.role = null;
         net.roomCode = '';
         net.paired = false;
+        net.runSeed = null;
         const c = net.conn;
         net.conn = null;
         if (c) { try { c.close(); } catch (e) {} }
@@ -821,6 +844,7 @@
         net.role = role;
         net.roomCode = room;
         net.paired = false;
+        net.runSeed = (role === 'host') ? ((state.started && state.runSeed) ? state.runSeed : randomSeed()) : null;
 
         const openTimer = setTimeout(() => {
           if (ws.readyState !== 1 && net.conn === ws) {
@@ -854,8 +878,8 @@
           } else if (data.type === '_joined') {
             net.paired = true;
             setNetStatus(`Connesso (${room}).`, true);
-            if (net.role === 'host' && state.started) {
-              sendNet({ type: 'floor', floor: state.floor, seed: state.seed });
+            if (net.role === 'host') {
+              sendNet({ type: 'run', seed: (state.started && state.runSeed) ? state.runSeed : net.runSeed });
             }
             syncPlayerNet();
           } else if (data.type === '_left') {
@@ -915,7 +939,7 @@
         lastTs = ts;
         time += dt;
 
-        const flk = flicker(time);
+        const flk = opts.fx ? flicker(time) : 1;
         ctx.fillStyle = '#050507';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -986,7 +1010,7 @@
         ctx.fillText('@', state.player.x * cellW + hw, state.player.y * cellH + hh);
 
         // Neve
-        for (const s of state.snow) {
+        for (const s of (opts.fx ? state.snow : [])) {
           s.y += s.vy * dt;
           s.x += (s.vx + Math.sin(time * 1.2 + s.phase) * 0.35) * dt;
           if (s.y >= MAP_H) { s.y = 0; s.x = Math.random() * MAP_W; }
@@ -1020,6 +1044,15 @@
         gameOverOverlay.classList.add('hidden');
         gameOverOverlay.classList.remove('flex');
 
+        if (net.role === 'client' && net.runSeed) {
+          state.runSeed = net.runSeed;
+        } else {
+          state.runSeed = randomSeed();
+          if (net.role === 'host') {
+            net.runSeed = state.runSeed;
+            sendNet({ type: 'run', seed: state.runSeed });
+          }
+        }
         generateFloor();
         updateHUD();
         log('Piano -1.', '#fde4a6');
@@ -1041,7 +1074,9 @@
       document.getElementById('btnDisconnectNet').addEventListener('click', disconnectNet);
 
       document.getElementById('btnHostRoom').addEventListener('click', () => {
-        const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+        const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // niente 0/O, 1/I/L
+        let code = '';
+        for (let i = 0; i < 4; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
         const tag = (document.getElementById('inputTag').value || 'HOST').toUpperCase();
         saveStats(state.score, state.floor, state.player ? state.player.gold : 0, tag);
         const room = ROOM_PREFIX + code;
@@ -1050,7 +1085,7 @@
       });
 
       document.getElementById('btnJoinRoom').addEventListener('click', () => {
-        const raw = (document.getElementById('inputRoomCode').value || '').trim().toUpperCase();
+        const raw = (document.getElementById('inputRoomCode').value || '').replace(/\s+/g, '').toUpperCase();
         if (!raw) return;
         const target = raw.startsWith(ROOM_PREFIX) ? raw : ROOM_PREFIX + raw;
         const tag = (document.getElementById('inputTag').value || 'P2').toUpperCase();
@@ -1061,6 +1096,57 @@
       document.querySelectorAll('.dpad-btn').forEach(btn => {
         btn.addEventListener('click', () => step(parseInt(btn.dataset.dx, 10), parseInt(btn.dataset.dy, 10)));
       });
+
+      // Opzioni: FX e PAD
+      const btnFx = document.getElementById('btnFx');
+      const btnPad = document.getElementById('btnPad');
+      const dpadEl = document.getElementById('dpad');
+      function applyOpts() {
+        btnFx.textContent = opts.fx ? 'FX ON' : 'FX OFF';
+        btnFx.style.opacity = opts.fx ? '1' : '0.6';
+        btnPad.textContent = opts.pad ? 'PAD ON' : 'PAD OFF';
+        btnPad.style.opacity = opts.pad ? '1' : '0.6';
+        dpadEl.style.display = opts.pad ? '' : 'none';
+      }
+      btnFx.addEventListener('click', () => { opts.fx = !opts.fx; saveOpts(); applyOpts(); });
+      btnPad.addEventListener('click', () => { opts.pad = !opts.pad; saveOpts(); applyOpts(); });
+      applyOpts();
+
+      // Controllo touch: tocca a destra/sinistra/sopra/sotto del personaggio per muoverti.
+      // Tenendo premuto il personaggio continua a camminare; toccando il personaggio attendi.
+      (function () {
+        let dir = null, timer = null;
+        const dirFromEvent = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const ddx = (e.clientX - rect.left) - (state.player.x + 0.5) * cellW;
+          const ddy = (e.clientY - rect.top) - (state.player.y + 0.5) * cellH;
+          const ax = Math.abs(ddx) / cellW, ay = Math.abs(ddy) / cellH;
+          if (ax < 0.5 && ay < 0.5) return [0, 0];
+          if (ax >= ay) return [ddx > 0 ? 1 : -1, 0];
+          return [0, ddy > 0 ? 1 : -1];
+        };
+        const stop = () => { dir = null; if (timer) { clearInterval(timer); timer = null; } };
+        container.style.touchAction = 'none';
+        container.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse') return;
+          if (e.target.closest && e.target.closest('.dpad-btn')) return;
+          if (!state.started || state.over || !netModal.classList.contains('hidden')) return;
+          e.preventDefault();
+          try { container.setPointerCapture(e.pointerId); } catch (err) {}
+          stop();
+          dir = dirFromEvent(e);
+          step(dir[0], dir[1]);
+          timer = setInterval(() => {
+            if (!dir || (dir[0] === 0 && dir[1] === 0)) return;
+            if (!state.started || state.over) { stop(); return; }
+            step(dir[0], dir[1]);
+          }, 170);
+        });
+        container.addEventListener('pointermove', (e) => {
+          if (dir && e.pointerType !== 'mouse') dir = dirFromEvent(e);
+        });
+        ['pointerup', 'pointercancel'].forEach(ev => container.addEventListener(ev, stop));
+      })();
 
       window.addEventListener('keydown', (e) => {
         if (!netModal.classList.contains('hidden')) return;
