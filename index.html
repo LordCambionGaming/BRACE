@@ -1180,4 +1180,37 @@
     })();
   </script>
 </body>
+  <audio id="brace-music" src="brace_soundtrack.mp3" loop preload="auto"></audio>
+<button id="brace-music-btn" style="position:fixed;right:12px;bottom:12px;background:#000;color:#aaa;border:1px solid #555;font-family:monospace;padding:6px 10px;cursor:pointer;z-index:99">[ MUSICA: ON ]</button>
+<script>
+(function () {
+  var music = document.getElementById('brace-music');
+  var btn = document.getElementById('brace-music-btn');
+  var started = false, muted = false;
+  music.volume = 0;
+  function start() {
+    if (started) return;
+    started = true;
+    music.play().catch(function () { started = false; });
+    var v = 0;
+    var fade = setInterval(function () {
+      v += 0.02;
+      if (v >= 0.35) { v = 0.35; clearInterval(fade); }
+      if (!muted) music.volume = v;
+    }, 100);
+  }
+  function toggle() {
+    muted = !muted;
+    music.volume = muted ? 0 : 0.35;
+    btn.textContent = muted ? '[ MUSICA: OFF ]' : '[ MUSICA: ON ]';
+    if (!muted) start();
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'm' || e.key === 'M') { toggle(); return; }
+    start();
+  });
+  window.addEventListener('pointerdown', start);
+  btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+})();
+</script>
 </html>
