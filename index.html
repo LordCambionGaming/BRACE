@@ -116,6 +116,8 @@
       <button id="btnOil" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
         [O] <strong id="hudFlasks" class="text-white">3</strong>
       </button>
+      <button class="js-tut-btn btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Come si gioca">?</button>
+      <button class="js-music-btn btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Musica (tasto M)" data-short="1">&#9834;</button>
       <button id="btnFx" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
       <button id="btnPad" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
       <button id="btnNetToggle" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
@@ -226,6 +228,8 @@
         <button id="btnOpenNetStart" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
           STANZA P2P
         </button>
+        <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
+        <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
       </div>
     </div>
   </div>
@@ -1458,38 +1462,159 @@
       };
     })();
   </script>
+  <!-- tutorial -->
+  <div id="tutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4">
+    <div class="panel border rounded-2xl px-6 py-6 max-w-sm w-full flex flex-col gap-4" style="max-height:90vh">
+      <div class="flex items-center justify-between">
+        <span id="tutTitle" class="font-extrabold text-[#fde4a6] tracking-[0.2em] text-sm"></span>
+        <span id="tutCount" class="text-[11px] text-neutral-500"></span>
+      </div>
+      <div id="tutBody" class="text-xs sm:text-sm text-neutral-300 leading-relaxed overflow-y-auto flex flex-col gap-2.5"></div>
+      <div class="flex items-center gap-2">
+        <button id="tutPrev" class="btn-amber px-4 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">INDIETRO</button>
+        <button id="tutNext" class="flex-1 py-2.5 rounded-xl font-extrabold text-xs tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">AVANTI</button>
+      </div>
+      <button id="tutClose" class="text-[11px] text-neutral-500 underline cursor-pointer">Chiudi</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    var KEY = 'brace_tut_seen';
+    var C = function (col, t) { return '<strong style="color:' + col + '">' + t + '</strong>'; };
+    var pages = [
+      { t: 'OBIETTIVO', h:
+        '<p>Scendi sempre più in profondit&agrave;. Su ogni piano cerca la scala ' + C('#67e8f9', '&gt;') + ' e scendi. Il gioco &egrave; a turni: il mondo si muove solo quando ti muovi tu.</p>' +
+        '<p>' + C('#fff', 'Telefono:') + ' tocca a destra, sinistra, sopra o sotto il tuo ' + C('#fff', '@') + ' per muoverti. Tieni premuto per camminare, tocca ' + C('#fff', '@') + ' per attendere.</p>' +
+        '<p>' + C('#fff', 'Tastiera:') + ' WASD o frecce per muoverti, Spazio per attendere.</p>' +
+        '<p>' + C('#fff', 'Per attaccare') + ' cammina addosso a un nemico.</p>' +
+        '<p class="text-neutral-500">In alto: ? questo tutorial, &#9834; musica, FX effetti (neve, tremolio, flash), PAD frecce su schermo.</p>' },
+      { t: 'LUCE E OLIO', h:
+        '<p>' + C('#fcd34d', 'OLIO') + ' cala a ogni turno, e sempre di pi&ugrave; man mano che scendi. Meno olio hai, meno lontano vedi.</p>' +
+        '<p>A olio ' + C('#fff', '0') + ' arriva il gelo: perdi HP a ogni turno (di pi&ugrave; dal piano 5).</p>' +
+        '<p>' + C('#fcd34d', 'Come recuperarlo:') + '</p>' +
+        '<p>&bull; ' + C('#fff', 'O') + ' (o il pulsante [O]) usa una fiaschetta: +50 olio.<br>&bull; Avvicinati a un braciere spento ' + C('#fbbf24', '*') + ': si accende e ti d&agrave; +35 olio e +20 HP. I bracieri accesi illuminano attorno a s&eacute;.</p>' },
+      { t: 'NEMICI E OGGETTI', h:
+        '<p>I nemici sono ' + C('#c084fc', 'g') + ' Ombra, ' + C('#67e8f9', 'l') + ' Lupo e ' + C('#a5b4fc', 's') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
+        '<p>Uccidendoli ottieni XP: a ogni livello hai +15 HP e +2 attacco. Possono lasciare pozioni, olio o oro.</p>' +
+        '<p>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' },
+      { t: 'BOSS ED ECHI', h:
+        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', 'B') + ' ' + C('#38bdf8', 'W') + ' ' + C('#e879f9', 'K') + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
+        '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
+        '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
+        '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
+      { t: 'MULTIPLAYER', h:
+        '<p>Premi ' + C('#fff', 'STANZA P2P') + ' (o P2P in alto). Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro lo incolla e preme ' + C('#fff', 'ENTRA') + '.</p>' +
+        '<p>Le mappe sono uguali per tutti e due, e l&apos;altro giocatore compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
+        '<p class="text-neutral-500">Nemici e oggetti non sono ancora condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
+    ];
+
+    var modal = document.getElementById('tutModal');
+    var title = document.getElementById('tutTitle');
+    var count = document.getElementById('tutCount');
+    var body = document.getElementById('tutBody');
+    var prev = document.getElementById('tutPrev');
+    var next = document.getElementById('tutNext');
+    var idx = 0;
+
+    function show(i) {
+      idx = Math.max(0, Math.min(pages.length - 1, i));
+      title.textContent = pages[idx].t;
+      count.textContent = (idx + 1) + ' / ' + pages.length;
+      body.innerHTML = pages[idx].h;
+      body.scrollTop = 0;
+      prev.style.visibility = idx === 0 ? 'hidden' : 'visible';
+      next.textContent = idx === pages.length - 1 ? 'INIZIA' : 'AVANTI';
+    }
+    function isOpen() { return !modal.classList.contains('hidden'); }
+    function open() { show(0); modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    function close() {
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    }
+
+    document.querySelectorAll('.js-tut-btn').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); open(); });
+    });
+    prev.addEventListener('click', function () { show(idx - 1); });
+    next.addEventListener('click', function () { if (idx >= pages.length - 1) close(); else show(idx + 1); });
+    document.getElementById('tutClose').addEventListener('click', close);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+
+    // Con il tutorial aperto i tasti non muovono il personaggio
+    window.addEventListener('keydown', function (e) {
+      if (!isOpen()) return;
+      e.stopPropagation();
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') { if (idx >= pages.length - 1) close(); else show(idx + 1); }
+      else if (e.key === 'ArrowLeft') show(idx - 1);
+    }, true);
+
+    // Prima volta: si apre da solo
+    var seen = false;
+    try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
+    if (!seen) open();
+  })();
+  </script>
+
+  <audio id="brace-music" src="brace_soundtrack.mp3" loop preload="auto"></audio>
+  <script>
+  (function () {
+    var music = document.getElementById('brace-music');
+    var btns = document.querySelectorAll('.js-music-btn');
+    var TARGET = 0.35, KEY = 'brace_music';
+    var wanted = true, broken = false, fade = null;
+    try { if (localStorage.getItem(KEY) === 'off') wanted = false; } catch (e) {}
+    music.volume = 0;
+
+    function paint() {
+      btns.forEach(function (b) {
+        var short = b.getAttribute('data-short');
+        var state = broken ? 'N/D' : (wanted ? 'ON' : 'OFF');
+        b.textContent = short ? '\u266A ' + state : '\u266A MUSICA: ' + state;
+        b.style.opacity = (broken || !wanted) ? '0.6' : '1';
+      });
+    }
+    function fadeIn() {
+      clearInterval(fade);
+      fade = setInterval(function () {
+        music.volume = Math.min(TARGET, music.volume + 0.02);
+        if (music.volume >= TARGET) clearInterval(fade);
+      }, 100);
+    }
+    function play() {
+      if (broken || !wanted || document.hidden || !music.paused) return;
+      music.volume = 0;
+      var p = music.play();
+      if (p && p.then) p.then(fadeIn).catch(function () { /* bloccata dal browser: riprova al prossimo tocco */ });
+      else fadeIn();
+    }
+    function stop() { clearInterval(fade); music.pause(); }
+    function toggle() {
+      wanted = !wanted;
+      try { localStorage.setItem(KEY, wanted ? 'on' : 'off'); } catch (e) {}
+      paint();
+      if (wanted) play(); else stop();
+    }
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    });
+    // I browser fanno partire l'audio solo dopo un tocco/tasto dell'utente
+    window.addEventListener('pointerup', play, { passive: true });
+    window.addEventListener('touchend', play, { passive: true });
+    window.addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+      if (!typing && (e.key === 'm' || e.key === 'M')) { toggle(); return; }
+      play();
+    });
+    // Risparmia batteria: in pausa quando la scheda e' in background
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) music.pause(); else play();
+    });
+    music.addEventListener('error', function () { broken = true; paint(); });
+    paint();
+  })();
+  </script>
 </body>
-<audio id="brace-music" src="brace_soundtrack.mp3" loop preload="auto"></audio>
-<button id="brace-music-btn" style="position:fixed;right:12px;bottom:12px;background:#000;color:#aaa;border:1px solid #555;font-family:monospace;padding:6px 10px;cursor:pointer;z-index:99">[ MUSICA: ON ]</button>
-<script>
-(function () {
-  var music = document.getElementById('brace-music');
-  var btn = document.getElementById('brace-music-btn');
-  var started = false, muted = false;
-  music.volume = 0;
-  function start() {
-    if (started) return;
-    started = true;
-    music.play().catch(function () { started = false; });
-    var v = 0;
-    var fade = setInterval(function () {
-      v += 0.02;
-      if (v >= 0.35) { v = 0.35; clearInterval(fade); }
-      if (!muted) music.volume = v;
-    }, 100);
-  }
-  function toggle() {
-    muted = !muted;
-    music.volume = muted ? 0 : 0.35;
-    btn.textContent = muted ? '[ MUSICA: OFF ]' : '[ MUSICA: ON ]';
-    if (!muted) start();
-  }
-  window.addEventListener('keydown', function (e) {
-    if (e.key === 'm' || e.key === 'M') { toggle(); return; }
-    start();
-  });
-  window.addEventListener('pointerdown', start);
-  btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
-})();
-</script>
 </html>
