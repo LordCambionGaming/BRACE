@@ -871,12 +871,14 @@
             ' \u00b7 partite ' + acc.games + ' \u00b7 gare vinte ' + acc.wins;
           document.getElementById('bestScoreStart').textContent = acc.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + acc.bestFloor;
+          document.getElementById('hudRecord').textContent = acc.bestScore;
         } else {
           line.textContent = 'Nessun account: accedi per salvare punti e record online.';
           stats.textContent = 'Nessun account attivo. Creane uno o accedi.';
           const saved = loadSave();
           document.getElementById('bestScoreStart').textContent = saved.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + saved.bestFloor;
+          document.getElementById('hudRecord').textContent = saved.bestScore;
         }
       }
 
@@ -1090,7 +1092,11 @@
         document.getElementById('hudAtk').textContent = `${p.atkMin}-${p.atkMax}`;
         document.getElementById('hudPotions').textContent = p.potions;
         document.getElementById('hudFlasks').textContent = p.flasks;
-        document.getElementById('hudRecord').textContent = Math.max(saved.bestScore, state.score);
+        // Il record in alto e' quello dell'account attivo, non quello
+        // locale del dispositivo: cambiando account cambia anche lui.
+        const acc = currentAccount();
+        document.getElementById('hudRecord').textContent =
+          Math.max(acc ? acc.bestScore : saved.bestScore, state.score);
 
         const badge = document.getElementById('p2Badge');
         if (net.remote && net.remote.floor === state.floor) {
