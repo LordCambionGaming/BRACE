@@ -122,7 +122,7 @@
       <button id="btnPad" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
       <button id="btnMenu" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Torna al menu principale (Esc)">MENU</button>
       <button id="btnNetToggle" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
-        P2P <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
+        MULTI <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
       </button>
     </div>
   </header>
@@ -179,38 +179,62 @@
     </div>
   </footer>
 
-  <!-- p2p -->
+  <!-- multigiocatore: prima scegli, poi aspetti in lobby finche'
+       siete pronti tutti e due e la partita parte insieme -->
   <div id="netModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/80 p-4">
     <div class="panel border rounded-2xl p-6 max-w-sm w-full flex flex-col gap-4 text-xs">
       <div class="flex items-center justify-between">
-        <span class="font-extrabold tracking-[0.2em] text-[#fde4a6]">MULTIPLAYER P2P</span>
+        <span class="font-extrabold tracking-[0.2em] text-[#fde4a6]">MULTIGIOCATORE</span>
         <button id="btnCloseNet" class="text-neutral-400 hover:text-white cursor-pointer px-2 py-1">✕</button>
       </div>
 
-      <div class="flex flex-col gap-1.5">
-        <label class="text-neutral-400">TAG</label>
-        <input id="inputTag" type="text" maxlength="12" placeholder="es. MARCO"
-          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white outline-none focus:border-[#fde4a6]" />
+      <!-- passo 1: crea o entra -->
+      <div id="netScreenChoice" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-neutral-400">IL TUO NOME IN PARTITA</label>
+          <input id="inputTag" type="text" maxlength="12" placeholder="es. MARCO"
+            class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white outline-none focus:border-[#fde4a6]" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
+          <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: vince chi fa pi&ugrave; punti</button>
+        </div>
+        <button id="btnHostRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA STANZA</button>
+        <button id="btnShowJoin" class="btn-amber w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer">ENTRA IN STANZA</button>
+        <button id="btnNetBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">INDIETRO</button>
       </div>
 
-      <div class="flex flex-col gap-1.5">
-        <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
-        <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: vince chi fa pi&ugrave; punti</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <button id="btnHostRoom" class="btn-amber py-2.5 rounded-xl font-bold cursor-pointer">CREA STANZA</button>
-        <button id="btnDisconnectNet" class="border border-neutral-700 text-neutral-300 py-2.5 rounded-xl font-bold cursor-pointer hover:border-red-400 hover:text-red-300">DISCONNETTI</button>
-      </div>
-
-      <div class="flex gap-2">
+      <!-- passo 2: codice stanza -->
+      <div id="netScreenJoin" class="hidden flex-col gap-4">
+        <div class="text-neutral-400">Scrivi il codice che ti ha mandato chi ha creato la stanza.</div>
         <input id="inputRoomCode" type="text" maxlength="10" placeholder="CODICE STANZA"
-          class="flex-1 bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white uppercase outline-none focus:border-[#fde4a6]" />
-        <button id="btnJoinRoom" class="btn-amber px-4 rounded-xl font-bold cursor-pointer">ENTRA</button>
+          class="w-full bg-[#050507] border border-neutral-700 rounded-lg px-3 py-3 text-white text-center text-base font-bold uppercase outline-none focus:border-[#fde4a6]" />
+        <button id="btnJoinRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">ENTRA</button>
+        <button id="btnJoinBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">INDIETRO</button>
       </div>
 
-      <div id="netStatus" class="text-[11px] text-neutral-400 bg-[#050507] border border-neutral-800 rounded-lg p-2.5 min-h-[42px]">
-        Offline. Il single-player resta attivo.
+      <!-- passo 3: lobby, si parte quando siete pronti tutti e due -->
+      <div id="netScreenLobby" class="hidden flex-col gap-4">
+        <div class="text-center">
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">CODICE STANZA</div>
+          <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">BRACE-····</div>
+          <div class="text-neutral-500 mt-1">Mandalo all'altro giocatore.</div>
+        </div>
+        <div class="flex flex-col gap-2 border-y border-neutral-800 py-3">
+          <div class="flex justify-between items-center">
+            <span id="lobbyMe" class="text-white font-bold">TU</span>
+            <span id="lobbyMeReady" class="text-neutral-400">non pronto</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span id="lobbyOther" class="text-cyan-300 font-bold">ALTRO GIOCATORE</span>
+            <span id="lobbyOtherReady" class="text-neutral-400">in attesa...</span>
+          </div>
+        </div>
+        <div id="netStatus" class="text-[11px] text-neutral-300 bg-[#050507] border border-neutral-800 rounded-lg p-2.5 min-h-[42px] text-center">
+          In attesa dell'altro giocatore.
+        </div>
+        <button id="btnReady" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">PRONTO</button>
+        <button id="btnLobbyBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">INDIETRO</button>
       </div>
     </div>
   </div>
@@ -232,10 +256,10 @@
 
       <div class="flex flex-col gap-2.5 w-full">
         <button id="btnStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
-          ENTRA
+          GIOCA DA SOLO
         </button>
         <button id="btnOpenNetStart" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
-          STANZA P2P
+          MULTIGIOCATORE
         </button>
         <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
@@ -382,6 +406,10 @@
         role: null, // 'host' | 'client' | null
         roomCode: '',
         remote: null, // { tag, x, y, floor, hp, oil }
+        myReady: false, // ho premuto PRONTO in lobby
+        otherReady: false, // l'altro ha premuto PRONTO
+        otherTag: '',
+        lobbyStarted: false, // partita gia' partita dalla lobby
         lastSync: 0
       };
 
@@ -1232,6 +1260,22 @@
             log('Mappa sincronizzata con l\'host.', '#67e8f9');
             updateHUD();
           }
+        } else if (data.type === 'hello' || data.type === 'ready') {
+          // L'altro ci dice chi e' e se e' pronto. Quando siamo
+          // pronti tutti e due, l'host fa partire la partita.
+          net.otherTag = data.tag || net.otherTag;
+          net.otherReady = !!data.ready;
+          paintLobby();
+          checkLobbyStart();
+        } else if (data.type === 'start' && net.role === 'client') {
+          // L'host dice via: stessa mappa, si parte insieme adesso.
+          if (net.lobbyStarted) return;
+          net.lobbyStarted = true;
+          if (data.goal !== undefined) net.goal = data.goal;
+          net.runSeed = data.seed;
+          race.done = false;
+          closeNet();
+          startGame(data.seed);
         } else if (data.type === 'ghost') {
           saveGhost({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
           if (data.floor === state.floor) {
@@ -1241,6 +1285,67 @@
         }
       }
 
+      // Schermate del multigiocatore: scelta, codice, lobby.
+      // Una alla volta, cosi' si capisce sempre dove sei.
+      function showNetScreen(name) {
+        const screens = { choice: 'netScreenChoice', join: 'netScreenJoin', lobby: 'netScreenLobby' };
+        Object.keys(screens).forEach(k => {
+          const el = document.getElementById(screens[k]);
+          el.classList.toggle('hidden', k !== name);
+          el.classList.toggle('flex', k === name);
+        });
+        if (name === 'lobby') paintLobby();
+      }
+
+      // Aggiorna la lobby: chi c'e', chi e' pronto, cosa manca.
+      function paintLobby() {
+        const code = document.getElementById('lobbyCode');
+        if (!code) return;
+        code.textContent = net.roomCode || 'BRACE-····';
+        const roleName = net.role === 'host' ? 'HOST' : 'OSPITE';
+        document.getElementById('lobbyMe').textContent = `TU (${roleName})`;
+        const meR = document.getElementById('lobbyMeReady');
+        meR.textContent = net.myReady ? 'PRONTO ✓' : 'non pronto';
+        meR.className = net.myReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
+        document.getElementById('lobbyOther').textContent =
+          net.paired ? (net.otherTag || 'ALTRO GIOCATORE') : 'ALTRO GIOCATORE';
+        const otR = document.getElementById('lobbyOtherReady');
+        if (!net.paired) {
+          otR.textContent = 'in attesa...';
+          otR.className = 'text-neutral-400';
+        } else {
+          otR.textContent = net.otherReady ? 'PRONTO ✓' : 'non pronto';
+          otR.className = net.otherReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
+        }
+        const btn = document.getElementById('btnReady');
+        btn.textContent = net.myReady ? 'NON SONO PRONTO' : 'PRONTO';
+        if (!net.paired) {
+          setNetStatus(net.role === 'host'
+            ? "In attesa dell'altro giocatore. Mandagli il codice qui sopra."
+            : "Connessione alla stanza...", true);
+        } else if (net.myReady && !net.otherReady) {
+          setNetStatus("Sei pronto. In attesa dell'altro giocatore.", true);
+        } else if (!net.myReady && net.otherReady) {
+          setNetStatus("L'altro e' pronto. Premi PRONTO e si parte insieme.", true);
+        } else if (!net.myReady && !net.otherReady) {
+          setNetStatus('Siete in stanza. Premete PRONTO tutti e due e si parte insieme.', true);
+        }
+      }
+
+      // Solo l'host da' il via, quando entrambi sono pronti:
+      // manda il seed all'altro e partono insieme, stessa mappa.
+      function checkLobbyStart() {
+        if (net.role !== 'host' || !net.paired || net.lobbyStarted) return;
+        if (!net.myReady || !net.otherReady) return;
+        net.lobbyStarted = true;
+        const seed = randomSeed();
+        net.runSeed = seed;
+        race.done = false;
+        sendNet({ type: 'start', goal: net.goal, seed });
+        closeNet();
+        startGame(seed);
+      }
+
       function disconnectNet() {
         net.remote = null;
         net.role = null;
@@ -1248,6 +1353,10 @@
         net.paired = false;
         net.runSeed = null;
         net.goal = null;
+        net.myReady = false;
+        net.otherReady = false;
+        net.otherTag = '';
+        net.lobbyStarted = false;
         race.done = false;
         const c = net.conn;
         net.conn = null;
@@ -1277,6 +1386,11 @@
         net.paired = false;
         net.goal = (role === 'host') ? goalChoice : null;
         net.runSeed = (role === 'host') ? ((state.started && state.runSeed) ? state.runSeed : randomSeed()) : null;
+        net.myReady = false;
+        net.otherReady = false;
+        net.otherTag = '';
+        net.lobbyStarted = false;
+        showNetScreen('lobby');
 
         const openTimer = setTimeout(() => {
           if (ws.readyState !== 1 && net.conn === ws) {
@@ -1289,7 +1403,7 @@
         ws.onopen = () => {
           clearTimeout(openTimer);
           if (net.conn !== ws) return;
-          setNetStatus(role === 'host' ? `Codice: ${room} · ${goalLabel(goalChoice)} (in attesa del giocatore...)` : `Entrato in ${room}...`, true);
+            paintLobby();
         };
 
         ws.onmessage = (ev) => {
@@ -1303,21 +1417,28 @@
               busy: 'Codice gia\' in uso: creane un altro.',
               full: 'Stanza piena.'
             };
-            setNetStatus(msgs[data.reason] || 'Errore del server multiplayer.', false);
             net.conn = null;
             net.role = null;
+            net.paired = false;
+            paintLobby();
+            setNetStatus(msgs[data.reason] || 'Errore del server multiplayer.', false);
             try { ws.close(); } catch (e) {}
           } else if (data.type === '_joined') {
             net.paired = true;
-            setNetStatus(`Connesso (${room}).`, true);
             if (net.role === 'host') {
-              sendNet({ type: 'run', goal: net.goal, seed: (state.started && state.runSeed) ? state.runSeed : net.runSeed });
+              sendNet({ type: 'run', goal: net.goal, seed: net.runSeed });
             }
+            // Ci presentiamo: nome e se siamo gia' pronti.
+            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady });
+            paintLobby();
             syncPlayerNet();
           } else if (data.type === '_left') {
             net.paired = false;
             net.remote = null;
-            setNetStatus(role === 'host' ? `P2 disconnesso. Codice ancora valido: ${room}` : 'L\'host ha lasciato la stanza.', false);
+            net.otherReady = false;
+            net.otherTag = '';
+            paintLobby();
+            setNetStatus(role === 'host' ? `L'altro e' uscito. Codice ancora valido: ${room}` : 'L\'host ha lasciato la stanza.', false);
             computeFOV();
             updateHUD();
           } else {
@@ -1518,7 +1639,9 @@
         requestAnimationFrame(render);
       }
 
-      function startGame() {
+      // forcedSeed arriva dalla lobby multigiocatore: stessa mappa
+      // per tutti e due. Senza, seed casuale come sempre.
+      function startGame(forcedSeed) {
         state.started = true;
         state.over = false;
         state.floor = 1;
@@ -1533,7 +1656,10 @@
         gameOverOverlay.classList.add('hidden');
         gameOverOverlay.classList.remove('flex');
 
-        if (net.role === 'client' && net.runSeed) {
+        if (typeof forcedSeed === 'number') {
+          state.runSeed = forcedSeed;
+          net.runSeed = forcedSeed;
+        } else if (net.role === 'client' && net.runSeed) {
           state.runSeed = net.runSeed;
         } else {
           state.runSeed = randomSeed();
@@ -1570,8 +1696,12 @@
         state.started = false;
         startOverlay.classList.remove('hidden');
       });
-      document.getElementById('btnStart').addEventListener('click', startGame);
-      document.getElementById('btnRestart').addEventListener('click', startGame);
+      // GIOCA DA SOLO: chiude eventuali stanze e parte subito.
+      document.getElementById('btnStart').addEventListener('click', () => {
+        disconnectNet();
+        startGame();
+      });
+      document.getElementById('btnRestart').addEventListener('click', () => startGame());
 
       // Torna al menu principale. Se una partita e' in corso chiede
       // conferma, cosi' un tocco sbagliato non butta via la run.
@@ -1611,7 +1741,16 @@
       // game over torna al menu principale.
       window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (!creditsOverlay.classList.contains('hidden')) {
+        if (!netModal.classList.contains('hidden')) {
+          // Esc nel multigiocatore fa lo stesso dell'INDIETRO visibile.
+          if (!document.getElementById('netScreenLobby').classList.contains('hidden')) {
+            document.getElementById('btnLobbyBack').click();
+          } else if (!document.getElementById('netScreenJoin').classList.contains('hidden')) {
+            showNetScreen('choice');
+          } else {
+            closeNet();
+          }
+        } else if (!creditsOverlay.classList.contains('hidden')) {
           document.getElementById('btnCreditsBack').click();
         } else if (state.started || state.over) {
           backToMenu();
@@ -1620,12 +1759,33 @@
       document.getElementById('btnPotion').addEventListener('click', usePotion);
       document.getElementById('btnOil').addEventListener('click', useOil);
 
-      const openNet = () => { netModal.classList.remove('hidden'); netModal.classList.add('flex'); };
+      const openNet = () => {
+        netModal.classList.remove('hidden');
+        netModal.classList.add('flex');
+        // Se sei gia' in una stanza torni in lobby, altrimenti scelta.
+        showNetScreen(net.conn ? 'lobby' : 'choice');
+      };
       const closeNet = () => { netModal.classList.add('hidden'); netModal.classList.remove('flex'); };
       document.getElementById('btnNetToggle').addEventListener('click', openNet);
       document.getElementById('btnOpenNetStart').addEventListener('click', openNet);
       document.getElementById('btnCloseNet').addEventListener('click', closeNet);
-      document.getElementById('btnDisconnectNet').addEventListener('click', disconnectNet);
+      // INDIETRO: dalla scelta chiude, dal codice torna alla scelta,
+      // dalla lobby esce dalla stanza e torna alla scelta.
+      document.getElementById('btnNetBack').addEventListener('click', closeNet);
+      document.getElementById('btnShowJoin').addEventListener('click', () => showNetScreen('join'));
+      document.getElementById('btnJoinBack').addEventListener('click', () => showNetScreen('choice'));
+      document.getElementById('btnLobbyBack').addEventListener('click', () => {
+        disconnectNet();
+        showNetScreen('choice');
+      });
+      // PRONTO: avvisa l'altro. Quando siete pronti tutti e due
+      // la partita parte insieme, senza altri clic.
+      document.getElementById('btnReady').addEventListener('click', () => {
+        net.myReady = !net.myReady;
+        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady });
+        paintLobby();
+        checkLobbyStart();
+      });
 
       document.getElementById('btnHostRoom').addEventListener('click', () => {
         const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -1779,7 +1939,7 @@
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
       { t: 'MULTIPLAYER E GARA', h:
-        '<p>Premi ' + C('#fff', 'STANZA P2P') + ' (o P2P in alto). Chi crea la stanza sceglie l&apos;' + C('#fbbf24', 'obiettivo della gara') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro lo incolla e preme ' + C('#fff', 'ENTRA') + '.</p>' +
+        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa.</p>' +
         '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
         '<p>' + C('#fff', 'Endless:') + ' vince chi fa pi&ugrave; punti. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
         '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
