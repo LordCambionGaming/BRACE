@@ -898,7 +898,9 @@
             const rows = [];
             snap.forEach(function (doc) {
               const d = doc.data() || {};
-              const pts = Number(d.totalPoints);
+              // In classifica conta il record di una singola partita,
+              // non la somma di tutte le partite.
+              const pts = Number(d.bestScore);
               rows.push({ name: d.name || 'GIOCATORE', points: isFinite(pts) ? pts : 0 });
             });
             if (!rows.length) {
@@ -913,7 +915,7 @@
               left.textContent = (i + 1) + '. ' + r.name;
               const right = document.createElement('strong');
               right.className = 'text-[#fde4a6]';
-              right.textContent = r.points + ' punti';
+              right.textContent = r.points + ' record';
               row.appendChild(left);
               row.appendChild(right);
               box.appendChild(row);
