@@ -278,10 +278,12 @@
   <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Account online con nome e password oppure con Google: punti e record salvati su Firebase e uguali su ogni dispositivo.</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Registrati con nome utente, email vera e password, oppure accedi con Google: punti e record salvati su Firebase e uguali su ogni dispositivo.</div>
       <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">Nessun account attivo.</div>
-      <input id="accountName" type="text" maxlength="12" placeholder="NOME ACCOUNT" autocomplete="off"
+      <input id="accountName" type="text" maxlength="12" placeholder="NOME UTENTE (SOLO REGISTRAZIONE)" autocomplete="username"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
+      <input id="accountEmail" type="email" placeholder="EMAIL" autocomplete="email"
+        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
       <label for="accountPassword" class="text-[10px] text-neutral-500 font-bold tracking-[0.24em] -mb-2">PASSWORD</label>
       <input id="accountPassword" type="password" minlength="6" placeholder="PASSWORD (ALMENO 6 CARATTERI)" autocomplete="current-password"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
@@ -289,8 +291,25 @@
         <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA ACCOUNT</button>
         <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ACCEDI</button>
       </div>
+      <button id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">PASSWORD DIMENTICATA?</button>
       <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">ACCEDI CON GOOGLE</button>
+      <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CAMBIA PASSWORD</button>
+      <div id="changePasswordBox" class="hidden flex-col gap-2">
+        <input id="currentPassword" type="password" placeholder="PASSWORD ATTUALE" autocomplete="current-password"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <input id="newPassword" type="password" minlength="6" placeholder="NUOVA PASSWORD (ALMENO 6 CARATTERI)" autocomplete="new-password"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <button id="btnConfirmPassword" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CONFERMA NUOVA PASSWORD</button>
+      </div>
+      <div id="googlePasswordNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">Sei entrato con Google: la password la gestisce Google, qui non serve cambiarla.</div>
       <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ESCI DALL'ACCOUNT</button>
+      <button id="btnDeleteAccount" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-red-900 text-red-300 hover:bg-red-950 active:scale-95 transition hidden">ELIMINA ACCOUNT</button>
+      <div id="deleteAccountBox" class="hidden flex-col gap-2 border border-red-900 rounded-xl p-3">
+        <div class="text-[11px] text-red-200 leading-relaxed">Elimini account, punti e record per sempre. Non si puo' annullare.</div>
+        <input id="deletePassword" type="password" placeholder="PASSWORD PER CONFERMARE" autocomplete="current-password"
+          class="bg-[#050507] border border-red-900 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-red-400" />
+        <button id="btnConfirmDelete" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-red-700 text-white hover:bg-red-600 active:scale-95 transition">ELIMINA DEFINITIVAMENTE</button>
+      </div>
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-xs pt-1">CLASSIFICA</div>
       <div id="leaderboard" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed text-left">Caricamento classifica...</div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
@@ -497,12 +516,10 @@
         try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(data)); } catch (e) {}
       }
 
-      // Account online su Firebase. All'utente chiediamo solo
-      // nome e password: dentro, Firebase vede una email finta
-      // fatta dal nome e la password con un prefisso fisso.
-      // Il prefisso resta quello di prima, cosi' gli account
-      // gia' creati continuano a entrare con la vecchia
-      // password corta scritta nel campo password.
+      // Account online su Firebase con email vera, password e
+      // nome utente. Google resta come alternativa. I vecchi
+      // account creati solo col nome non si possono migrare:
+      // vanno rifatti con email o Google.
       // Se Firebase non si raggiunge, il gioco resta giocabile
       // e si usa il profilo locale di riserva qui sopra.
       const firebaseConfig = {
@@ -528,11 +545,13 @@
         }
       } catch (e) { fbAuth = null; fbDb = null; }
 
-      function accountEmail(name) {
-        const clean = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-        return (clean || 'giocatore') + '@brace.local';
+      // Solo per chi e' ancora loggato con un vecchio account
+      // nome@brace.local: la sua password su Firebase aveva un
+      // prefisso. Serve a cambio password ed eliminazione.
+      function currentPasswordForFirebase(user, password) {
+        return user && user.email && user.email.endsWith('@brace.local')
+          ? 'brace-' + password : password;
       }
-      function firebasePassword(password) { return 'brace-' + password; }
 
       // Nome da mostrare per chi entra con Google: il nome
       // dell'account Google, tagliato a 12 caratteri come gli
@@ -569,7 +588,7 @@
       }
 
       // Carica il profilo dal server. Se non esiste ancora lo
-      // crea. Per nome e password si porta dietro le statistiche del
+      // crea. Per email e password si porta dietro le statistiche del
       // profilo locale con lo stesso nome, se c'era. Per Google
       // no: il primo accesso parte da zero.
       function loadOnlineProfile(user, fallbackName, inheritLocal) {
@@ -648,6 +667,27 @@
         const line = document.getElementById('accountLine');
         const stats = document.getElementById('accountStats');
         if (!line || !stats) return;
+        // Cambio password solo per account email e password.
+        // Con Google la password la gestisce Google.
+        const btnDelete = document.getElementById('btnDeleteAccount');
+        const deleteBox = document.getElementById('deleteAccountBox');
+        if (btnDelete) btnDelete.classList.toggle('hidden', !onlineUser);
+        if (deleteBox && !onlineUser) {
+          deleteBox.classList.add('hidden');
+          deleteBox.classList.remove('flex');
+        }
+        const btnChange = document.getElementById('btnChangePassword');
+        const googleNote = document.getElementById('googlePasswordNote');
+        const changeBox = document.getElementById('changePasswordBox');
+        if (btnChange && googleNote && changeBox) {
+          const google = isGoogleUser(onlineUser);
+          btnChange.classList.toggle('hidden', !(onlineUser && !google));
+          googleNote.classList.toggle('hidden', !(onlineUser && google));
+          if (!onlineUser || google) {
+            changeBox.classList.add('hidden');
+            changeBox.classList.remove('flex');
+          }
+        }
         if (acc) {
           line.innerHTML = 'ACCOUNT <strong class="text-[#fde4a6]"></strong> &bull; <strong class="text-emerald-300"></strong> PUNTI';
           line.querySelectorAll('strong')[0].textContent = acc.name;
@@ -703,16 +743,24 @@
           });
       }
 
+      function readEmailField() {
+        const email = (document.getElementById('accountEmail').value || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          accountMsg('Scrivi una email vera, per esempio nome@mail.it.', false);
+          return '';
+        }
+        return email;
+      }
+
       function readAccountForm(forCreate) {
         const name = (document.getElementById('accountName').value || '').trim().toUpperCase();
+        const email = readEmailField();
         const password = document.getElementById('accountPassword').value || '';
-        if (name.length < 2) { accountMsg('Nome troppo corto, almeno 2 lettere.', false); return null; }
-        // Nuovi account: password vera, almeno 6 caratteri.
-        // In accesso accettiamo anche le vecchie password corte,
-        // cosi' gli account creati prima continuano a entrare.
+        if (!email) return null;
+        if (forCreate && name.length < 2) { accountMsg('Nome utente troppo corto, almeno 2 lettere.', false); return null; }
         if (forCreate && password.length < 6) { accountMsg('La password deve avere almeno 6 caratteri.', false); return null; }
         if (!forCreate && !password) { accountMsg('Scrivi la password.', false); return null; }
-        return { name: name, password: password, key: name.toLowerCase() };
+        return { name: name, email: email, password: password, key: email };
       }
 
       function activateAccount(key, acc) {
@@ -2028,8 +2076,8 @@
       // sul profilo locale di riserva, cosi' si gioca lo stesso.
       function createLocalAccount(form) {
         const data = loadAccounts();
-        if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questo nome. Premi ACCEDI.', false); return; }
-        data.accounts[form.key] = blankProfile(form.name, passwordHash(form.name, form.password));
+        if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questa email. Premi ACCEDI.', false); return; }
+        data.accounts[form.key] = blankProfile(form.name, passwordHash(form.email, form.password));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
         accountMsg('Offline: profilo locale creato su questo dispositivo.', true);
@@ -2037,15 +2085,15 @@
       function loginLocalAccount(form) {
         const data = loadAccounts();
         const acc = data.accounts[form.key];
-        if (!acc) { accountMsg('Nessun account con questo nome. Se e\' nuovo premi CREA ACCOUNT.', false); return false; }
-        if ((acc.passwordHash || acc.pinHash) !== passwordHash(form.name, form.password)) { accountMsg('Password sbagliata.', false); return false; }
+        if (!acc) { accountMsg('Nessun account con questa email. Se e\' nuovo premi CREA ACCOUNT.', false); return false; }
+        if ((acc.passwordHash || acc.pinHash) !== passwordHash(form.email, form.password)) { accountMsg('Password sbagliata.', false); return false; }
         activateAccount(form.key, acc);
         return true;
       }
       function afterOnlineLogin(user, form, created, inheritLocal) {
         manualAuth = false;
         onlineUser = user;
-        return loadOnlineProfile(user, form.name, inheritLocal).then(function () {
+        return loadOnlineProfile(user, form.name || (user.displayName || '').trim().slice(0, 12).toUpperCase(), inheritLocal).then(function () {
           document.getElementById('inputTag').value = onlineProfile.name;
           document.getElementById('accountPassword').value = '';
           paintAccount();
@@ -2057,15 +2105,18 @@
       }
       function firebaseErrorText(err) {
         const code = err && err.code ? err.code : '';
-        if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questo nome. Premi ACCEDI.';
-        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Password sbagliata.';
-        if (code === 'auth/user-not-found') return 'Nessun account con questo nome. Premi CREA ACCOUNT.';
+        if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questa email. Premi ACCEDI.';
+        if (code === 'auth/invalid-email') return 'Email non valida. Controllala e riprova.';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Email o password sbagliate. Se avevi un vecchio account solo col nome, non si puo recuperare: registrati con email o Google.';
+        if (code === 'auth/user-not-found') return 'Nessun account con questa email. Premi CREA ACCOUNT. I vecchi account solo col nome vanno rifatti.';
         if (code === 'auth/too-many-requests') return 'Troppi tentativi. Aspetta un minuto e riprova.';
         if (code === 'auth/operation-not-allowed') return 'Accesso con Google non attivo: va acceso in Firebase, Authentication, Metodo di accesso, Google.';
         if (code === 'auth/unauthorized-domain') return 'Questo dominio non e autorizzato per l\'accesso Google: va aggiunto in Firebase, Authentication, Impostazioni, Domini autorizzati.';
         if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Finestra Google chiusa prima di finire. Riprova quando vuoi.';
         if (code === 'auth/account-exists-with-different-credential') return 'Esiste gia un account con questa email ma con un altro metodo di accesso.';
         if (code === 'auth/network-request-failed') return 'Rete non raggiungibile. Controlla la connessione e riprova.';
+        if (code === 'auth/weak-password') return 'La nuova password e troppo debole: almeno 6 caratteri.';
+        if (code === 'auth/requires-recent-login') return 'Per sicurezza devi rientrare nell\'account e riprovare.';
         return '';
       }
       document.getElementById('btnAccountCreate').addEventListener('click', () => {
@@ -2074,8 +2125,8 @@
         if (!fbAuth) { createLocalAccount(form); return; }
         manualAuth = true;
         accountMsg('Creo l\'account online...', true);
-        fbAuth.createUserWithEmailAndPassword(accountEmail(form.name), firebasePassword(form.password))
-          .then(function (cred) { return afterOnlineLogin(cred.user, form, true); })
+        fbAuth.createUserWithEmailAndPassword(form.email, form.password)
+          .then(function (cred) { return cred.user.updateProfile({ displayName: form.name }).catch(function () {}).then(function () { return afterOnlineLogin(cred.user, form, true); }); })
           .catch(function (err) {
             manualAuth = false;
             const known = firebaseErrorText(err);
@@ -2089,7 +2140,7 @@
         if (!fbAuth) { if (loginLocalAccount(form)) accountMsg('Bentornato, ' + form.name + '.', true); return; }
         manualAuth = true;
         accountMsg('Accesso in corso...', true);
-        fbAuth.signInWithEmailAndPassword(accountEmail(form.name), firebasePassword(form.password))
+        fbAuth.signInWithEmailAndPassword(form.email, form.password)
           .then(function (cred) { return afterOnlineLogin(cred.user, form, false); })
           .catch(function (err) {
             manualAuth = false;
@@ -2100,12 +2151,23 @@
             }
           });
       });
+      // Password dimenticata: Firebase manda l'email di reset
+      // all'indirizzo scritto nel campo email.
+      document.getElementById('btnForgotPassword').addEventListener('click', () => {
+        const email = readEmailField();
+        if (!email) return;
+        if (!fbAuth) { accountMsg('Recupero password non disponibile offline.', false); return; }
+        accountMsg('Mando l\'email di recupero...', true);
+        fbAuth.sendPasswordResetEmail(email)
+          .then(function () { accountMsg('Email di recupero inviata a ' + email + '. Controlla anche lo spam.', true); })
+          .catch(function (err) { accountMsg(firebaseErrorText(err) || 'Invio non riuscito. Controlla l\'email e riprova.', false); });
+      });
       // Accesso con Google. Prima prova la finestrella popup;
       // se il browser la blocca, ripiega sul reindirizzamento
       // alla pagina Google e ritorno. Al primo accesso il
       // profilo nasce con le statistiche a zero.
       document.getElementById('btnAccountGoogle').addEventListener('click', () => {
-        if (!fbAuth) { accountMsg('Accesso online non disponibile. Usa nome e password.', false); return; }
+        if (!fbAuth) { accountMsg('Accesso online non disponibile. Usa email e password.', false); return; }
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         manualAuth = true;
@@ -2127,6 +2189,127 @@
             manualAuth = false;
             accountMsg(firebaseErrorText(err) || 'Accesso Google non riuscito. Riprova.', false);
           });
+      });
+      // Cambio password per account email e password: chiede la
+      // password attuale, si ri-autentica e poi aggiorna.
+      document.getElementById('btnChangePassword').addEventListener('click', () => {
+        const box = document.getElementById('changePasswordBox');
+        const open = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !open);
+        box.classList.toggle('flex', open);
+        if (open) document.getElementById('currentPassword').focus();
+      });
+      document.getElementById('btnConfirmPassword').addEventListener('click', () => {
+        if (!fbAuth || !onlineUser) { accountMsg('Accedi prima con email e password.', false); return; }
+        if (isGoogleUser(onlineUser)) { accountMsg('Sei entrato con Google: la password la gestisce Google.', false); return; }
+        const current = document.getElementById('currentPassword').value || '';
+        const next = document.getElementById('newPassword').value || '';
+        if (!current) { accountMsg('Scrivi la password attuale.', false); return; }
+        if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
+        if (next === current) { accountMsg('La nuova password e uguale a quella attuale.', false); return; }
+        const btn = document.getElementById('btnConfirmPassword');
+        btn.disabled = true;
+        accountMsg('Cambio password in corso...', true);
+        const credential = firebase.auth.EmailAuthProvider.credential(
+          onlineUser.email, currentPasswordForFirebase(onlineUser, current));
+        onlineUser.reauthenticateWithCredential(credential)
+          .then(function () { return onlineUser.updatePassword(next); })
+          .then(function () {
+            // Allinea anche il profilo locale di riserva, se c'e'.
+            if (onlineProfile) {
+              const data = loadAccounts();
+              const local = data.accounts[(onlineUser.email || '').toLowerCase()] || data.accounts[onlineProfile.name.toLowerCase()];
+              if (local) {
+                local.passwordHash = passwordHash(onlineUser.email || onlineProfile.name, next);
+                storeAccounts(data);
+              }
+            }
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            const box = document.getElementById('changePasswordBox');
+            box.classList.add('hidden');
+            box.classList.remove('flex');
+            accountMsg('Password cambiata. Dalla prossima volta usa la nuova.', true);
+          })
+          .catch(function (err) {
+            const code = err && err.code ? err.code : '';
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+              accountMsg('Password attuale sbagliata.', false);
+              return;
+            }
+            accountMsg(firebaseErrorText(err) || 'Cambio password non riuscito. Riprova.', false);
+          })
+          .then(function () { btn.disabled = false; });
+      });
+      // Eliminazione account: conferma esplicita, ri-autenticazione,
+      // prima via il documento players, poi via l'utente Firebase.
+      document.getElementById('btnDeleteAccount').addEventListener('click', () => {
+        const box = document.getElementById('deleteAccountBox');
+        const open = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !open);
+        box.classList.toggle('flex', open);
+        const pwd = document.getElementById('deletePassword');
+        pwd.classList.toggle('hidden', isGoogleUser(onlineUser));
+        if (open && !isGoogleUser(onlineUser)) pwd.focus();
+      });
+      document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+        if (!fbAuth || !onlineUser) { accountMsg('Accedi prima per eliminare l\'account.', false); return; }
+        if (!window.confirm('Eliminare davvero account, punti e record per sempre?')) return;
+        const user = onlineUser;
+        const btn = document.getElementById('btnConfirmDelete');
+        btn.disabled = true;
+        accountMsg('Eliminazione in corso...', true);
+        let reauth;
+        if (isGoogleUser(user)) {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          reauth = user.reauthenticateWithPopup(provider);
+        } else {
+          const password = document.getElementById('deletePassword').value || '';
+          if (!password) {
+            btn.disabled = false;
+            accountMsg('Scrivi la password per confermare l\'eliminazione.', false);
+            return;
+          }
+          const credential = firebase.auth.EmailAuthProvider.credential(
+            user.email, currentPasswordForFirebase(user, password));
+          reauth = user.reauthenticateWithCredential(credential);
+        }
+        reauth
+          .then(function () {
+            if (!fbDb) return Promise.resolve();
+            return fbDb.collection('players').doc(user.uid).delete();
+          })
+          .then(function () { return user.delete(); })
+          .then(function () {
+            onlineUser = null;
+            onlineProfile = null;
+            const data = loadAccounts();
+            data.current = '';
+            if (user.email) delete data.accounts[user.email.toLowerCase()];
+            storeAccounts(data);
+            document.getElementById('deletePassword').value = '';
+            document.getElementById('accountPassword').value = '';
+            const box = document.getElementById('deleteAccountBox');
+            box.classList.add('hidden');
+            box.classList.remove('flex');
+            paintAccount();
+            loadLeaderboard();
+            accountMsg('Account eliminato. Punti e record cancellati.', true);
+          })
+          .catch(function (err) {
+            const code = err && err.code ? err.code : '';
+            if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+              accountMsg('Firestore blocca la cancellazione: vanno ripubblicate le regole nuove con delete del proprio profilo.', false);
+              return;
+            }
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+              accountMsg('Password sbagliata. Account non eliminato.', false);
+              return;
+            }
+            accountMsg(firebaseErrorText(err) || 'Eliminazione non riuscita. Account non eliminato, riprova.', false);
+          })
+          .then(function () { btn.disabled = false; });
       });
       document.getElementById('btnAccountLogout').addEventListener('click', () => {
         const done = function () {
@@ -2160,7 +2343,8 @@
             const google = isGoogleUser(user);
             const guess = google
               ? googleProfileName(user)
-              : (user.email || '').split('@')[0].toUpperCase();
+              : ((user.displayName || '').trim().slice(0, 12).toUpperCase() ||
+                 (user.email || '').split('@')[0].toUpperCase());
             loadOnlineProfile(user, guess, !google).then(function () {
               document.getElementById('inputTag').value = onlineProfile.name;
               paintAccount();
