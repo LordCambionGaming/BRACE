@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BRACE</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 
@@ -253,7 +256,7 @@
       <div class="text-xs text-neutral-400 tracking-wide">
         RECORD <strong id="bestScoreStart" class="text-[#fde4a6]">0</strong> &bull; PIANO <strong id="bestFloorStart" class="text-white">-1</strong>
       </div>
-      <div id="accountLine" class="text-[11px] text-neutral-400 tracking-wide -mt-3">Nessun account: i punti restano solo su questo dispositivo.</div>
+      <div id="accountLine" class="text-[11px] text-neutral-400 tracking-wide -mt-3">Nessun account: accedi per salvare punti e record online.</div>
 
       <div class="flex flex-col gap-2.5 w-full">
         <button id="btnStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
@@ -270,12 +273,12 @@
     </div>
   </div>
 
-  <!-- account locale: vive su questo dispositivo, il codice
-       di salvataggio serve per spostarlo su un altro -->
+  <!-- account online su Firebase. Se sei offline resta il
+       profilo locale di riserva su questo dispositivo -->
   <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Senza server l'account vive su questo dispositivo. Per spostarlo su un altro telefono o computer usa ESPORTA e incolla il codice con IMPORTA.</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Account online: nome e PIN, punti e record salvati su Firebase e uguali su ogni dispositivo. Se sei offline, il profilo locale di riserva resta su questo dispositivo e puoi spostarlo con ESPORTA e IMPORTA.</div>
       <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">Nessun account attivo.</div>
       <input id="accountName" type="text" maxlength="12" placeholder="NOME ACCOUNT" autocomplete="off"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
@@ -292,6 +295,8 @@
         <button id="btnAccountExport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">ESPORTA</button>
         <button id="btnAccountImport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">IMPORTA</button>
       </div>
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-xs pt-1">CLASSIFICA</div>
+      <div id="leaderboard" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed text-left">Caricamento classifica...</div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
       <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
     </div>
@@ -498,7 +503,84 @@
         try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(data)); } catch (e) {}
       }
 
+      // Account online su Firebase. All'utente chiediamo solo
+      // nome e PIN: dentro, Firebase vede una email finta fatta
+      // dal nome e una password fatta dal PIN con un prefisso,
+      // perche' Firebase vuole almeno 6 caratteri.
+      // Se Firebase non si raggiunge, il gioco resta giocabile
+      // e si usa il profilo locale di riserva qui sopra.
+      const firebaseConfig = {
+        apiKey: "AIzaSyBy_F-cz-mrgtPj_AVHA8Ps6gaE6AfZgGQ",
+        authDomain: "brace-ea990.firebaseapp.com",
+        projectId: "brace-ea990",
+        storageBucket: "brace-ea990.firebasestorage.app",
+        messagingSenderId: "124677499484",
+        appId: "1:124677499484:web:52a3b1ffdf8695d6805499"
+      };
+      let fbAuth = null;
+      let fbDb = null;
+      let onlineUser = null;
+      let onlineProfile = null;
+      let manualAuth = false; // crea/accedi in corso dal pulsante
+      try {
+        if (typeof firebase !== 'undefined') {
+          firebase.initializeApp(firebaseConfig);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          // La sessione resta ricordata su questo dispositivo.
+          fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
+        }
+      } catch (e) { fbAuth = null; fbDb = null; }
+
+      function accountEmail(name) {
+        const clean = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        return (clean || 'giocatore') + '@brace.local';
+      }
+      function accountPassword(pin) { return 'brace-' + pin; }
+
+      function profileFromDoc(name, d) {
+        d = d || {};
+        return { name: d.name || name, totalPoints: d.totalPoints || 0,
+                 bestScore: d.bestScore || 0, bestGold: d.bestGold || 0,
+                 bestFloor: d.bestFloor || 1, games: d.games || 0, wins: d.wins || 0 };
+      }
+
+      // Scrive il profilo online su Firestore, documento con il
+      // suo uid nella raccolta players.
+      function saveOnlineProfile() {
+        if (!fbDb || !onlineUser || !onlineProfile) return Promise.resolve(false);
+        const d = { name: onlineProfile.name, totalPoints: onlineProfile.totalPoints,
+          bestScore: onlineProfile.bestScore, bestGold: onlineProfile.bestGold,
+          bestFloor: onlineProfile.bestFloor, games: onlineProfile.games,
+          wins: onlineProfile.wins,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        return fbDb.collection('players').doc(onlineUser.uid).set(d, { merge: true })
+          .then(function () { return true; })
+          .catch(function () { return false; });
+      }
+
+      // Carica il profilo dal server. Se non esiste ancora lo
+      // crea, portandosi dietro le statistiche del profilo
+      // locale con lo stesso nome, se c'era.
+      function loadOnlineProfile(user, fallbackName) {
+        const ref = fbDb.collection('players').doc(user.uid);
+        return ref.get().then(function (snap) {
+          if (snap.exists) {
+            onlineProfile = profileFromDoc(fallbackName, snap.data());
+            return onlineProfile;
+          }
+          const data = loadAccounts();
+          const local = data.accounts[(fallbackName || '').toLowerCase()];
+          onlineProfile = local
+            ? profileFromDoc(fallbackName, local)
+            : profileFromDoc(fallbackName, null);
+          if (!onlineProfile.name) onlineProfile.name = fallbackName || 'GIOCATORE';
+          return saveOnlineProfile().then(function () { return onlineProfile; });
+        });
+      }
+
       function currentAccount() {
+        if (onlineUser && onlineProfile) return onlineProfile;
         const data = loadAccounts();
         return data.current ? (data.accounts[data.current] || null) : null;
       }
@@ -514,8 +596,10 @@
       let runCounted = false;
       let raceCounted = false;
       function finishRunOnAccount(wonRace) {
+        const online = !!(onlineUser && onlineProfile);
         const data = loadAccounts();
-        const acc = data.current ? data.accounts[data.current] : null;
+        const acc = online ? onlineProfile
+          : (data.current ? data.accounts[data.current] : null);
         if (!acc) return;
         if (!runCounted) {
           runCounted = true;
@@ -529,7 +613,13 @@
           raceCounted = true;
           acc.wins += 1;
         }
-        storeAccounts(data);
+        if (online) {
+          // Salva sul server. Se la rete manca, i punti restano
+          // in memoria e si risalvano alla prossima partita.
+          saveOnlineProfile();
+        } else {
+          storeAccounts(data);
+        }
         paintAccount();
       }
 
@@ -556,12 +646,49 @@
           document.getElementById('bestScoreStart').textContent = acc.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + acc.bestFloor;
         } else {
-          line.textContent = 'Nessun account: i punti restano solo su questo dispositivo.';
+          line.textContent = 'Nessun account: accedi per salvare punti e record online.';
           stats.textContent = 'Nessun account attivo. Creane uno o accedi.';
           const saved = loadSave();
           document.getElementById('bestScoreStart').textContent = saved.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + saved.bestFloor;
         }
+      }
+
+      // Classifica globale: i primi 10 per punti totali.
+      function loadLeaderboard() {
+        const box = document.getElementById('leaderboard');
+        if (!box) return;
+        if (!fbDb) {
+          box.textContent = 'Classifica non disponibile offline. Il gioco da solo funziona lo stesso.';
+          return;
+        }
+        box.textContent = 'Caricamento classifica...';
+        fbDb.collection('players').orderBy('totalPoints', 'desc').limit(10).get()
+          .then(function (snap) {
+            box.textContent = '';
+            if (snap.empty) {
+              box.textContent = 'Ancora nessun giocatore in classifica. Sii il primo.';
+              return;
+            }
+            let place = 1;
+            snap.forEach(function (doc) {
+              const d = doc.data() || {};
+              const row = document.createElement('div');
+              row.className = 'flex justify-between gap-3';
+              const left = document.createElement('span');
+              left.textContent = place + '. ' + (d.name || 'GIOCATORE');
+              const right = document.createElement('strong');
+              right.className = 'text-[#fde4a6]';
+              right.textContent = (d.totalPoints || 0) + ' punti';
+              row.appendChild(left);
+              row.appendChild(right);
+              box.appendChild(row);
+              place += 1;
+            });
+          })
+          .catch(function () {
+            box.textContent = 'Classifica non raggiungibile. Controlla la rete e le regole Firestore.';
+          });
       }
 
       function readAccountForm() {
@@ -1871,6 +1998,7 @@
         accountOverlay.classList.remove('hidden');
         accountOverlay.classList.add('flex');
         paintAccount();
+        loadLeaderboard();
       }
       function closeAccount() {
         accountOverlay.classList.add('hidden');
@@ -1880,36 +2008,115 @@
       }
       document.getElementById('btnAccount').addEventListener('click', openAccount);
       document.getElementById('btnAccountBack').addEventListener('click', closeAccount);
-      document.getElementById('btnAccountCreate').addEventListener('click', () => {
-        const form = readAccountForm();
-        if (!form) return;
+      // Crea o accede prima online. Se la rete manca si ripiega
+      // sul profilo locale di riserva, cosi' si gioca lo stesso.
+      function createLocalAccount(form) {
         const data = loadAccounts();
-        if (data.accounts[form.key]) { accountMsg('Esiste gia un account con questo nome. Premi ACCEDI.', false); return; }
+        if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questo nome. Premi ACCEDI.', false); return; }
         data.accounts[form.key] = blankProfile(form.name, pinHash(form.name, form.pin));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
-        accountMsg('Account creato. Buona discesa, ' + form.name + '.', true);
+        accountMsg('Offline: profilo locale creato su questo dispositivo.', true);
+      }
+      function loginLocalAccount(form) {
+        const data = loadAccounts();
+        const acc = data.accounts[form.key];
+        if (!acc) { accountMsg('Nessun account con questo nome. Se e\' nuovo premi CREA ACCOUNT.', false); return false; }
+        if (acc.pinHash !== pinHash(form.name, form.pin)) { accountMsg('PIN sbagliato.', false); return false; }
+        activateAccount(form.key, acc);
+        return true;
+      }
+      function afterOnlineLogin(user, form, created) {
+        manualAuth = false;
+        onlineUser = user;
+        return loadOnlineProfile(user, form.name).then(function () {
+          document.getElementById('inputTag').value = onlineProfile.name;
+          document.getElementById('accountPin').value = '';
+          paintAccount();
+          loadLeaderboard();
+          accountMsg(created
+            ? 'Account online creato. Buona discesa, ' + onlineProfile.name + '.'
+            : 'Bentornato, ' + onlineProfile.name + '. Punti caricati dal server.', true);
+        });
+      }
+      function firebaseErrorText(err) {
+        const code = err && err.code ? err.code : '';
+        if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questo nome. Premi ACCEDI.';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'PIN sbagliato.';
+        if (code === 'auth/user-not-found') return 'Nessun account con questo nome. Premi CREA ACCOUNT.';
+        if (code === 'auth/too-many-requests') return 'Troppi tentativi. Aspetta un minuto e riprova.';
+        return '';
+      }
+      document.getElementById('btnAccountCreate').addEventListener('click', () => {
+        const form = readAccountForm();
+        if (!form) return;
+        if (!fbAuth) { createLocalAccount(form); return; }
+        manualAuth = true;
+        accountMsg('Creo l\'account online...', true);
+        fbAuth.createUserWithEmailAndPassword(accountEmail(form.name), accountPassword(form.pin))
+          .then(function (cred) { return afterOnlineLogin(cred.user, form, true); })
+          .catch(function (err) {
+            manualAuth = false;
+            const known = firebaseErrorText(err);
+            if (known) { accountMsg(known, false); return; }
+            createLocalAccount(form);
+          });
       });
       document.getElementById('btnAccountLogin').addEventListener('click', () => {
         const form = readAccountForm();
         if (!form) return;
-        const data = loadAccounts();
-        const acc = data.accounts[form.key];
-        if (!acc) { accountMsg('Nessun account con questo nome su questo dispositivo.', false); return; }
-        if (acc.pinHash !== pinHash(form.name, form.pin)) { accountMsg('PIN sbagliato.', false); return; }
-        activateAccount(form.key, acc);
-        accountMsg('Bentornato, ' + acc.name + '.', true);
+        if (!fbAuth) { if (loginLocalAccount(form)) accountMsg('Bentornato, ' + form.name + '.', true); return; }
+        manualAuth = true;
+        accountMsg('Accesso in corso...', true);
+        fbAuth.signInWithEmailAndPassword(accountEmail(form.name), accountPassword(form.pin))
+          .then(function (cred) { return afterOnlineLogin(cred.user, form, false); })
+          .catch(function (err) {
+            manualAuth = false;
+            const known = firebaseErrorText(err);
+            if (known) { accountMsg(known, false); return; }
+            if (loginLocalAccount(form)) {
+              accountMsg('Server non raggiungibile: entrato col profilo locale.', true);
+            }
+          });
       });
       document.getElementById('btnAccountLogout').addEventListener('click', () => {
-        const data = loadAccounts();
-        data.current = '';
-        storeAccounts(data);
-        paintAccount();
-        accountMsg('Uscito. I punti restano salvati sul dispositivo.', true);
+        const done = function () {
+          onlineUser = null;
+          onlineProfile = null;
+          const data = loadAccounts();
+          data.current = '';
+          storeAccounts(data);
+          paintAccount();
+          accountMsg('Uscito. I punti restano salvati sul server.', true);
+        };
+        if (fbAuth && onlineUser) fbAuth.signOut().then(done).catch(done);
+        else done();
       });
+
+      // Sessione ricordata: se eri gia' entrato, al riavvio il
+      // profilo si ricarica da solo dal server.
+      if (fbAuth) {
+        fbAuth.onAuthStateChanged(function (user) {
+          if (user && !onlineUser && !manualAuth) {
+            onlineUser = user;
+            const guess = (user.email || '').split('@')[0].toUpperCase();
+            loadOnlineProfile(user, guess).then(function () {
+              document.getElementById('inputTag').value = onlineProfile.name;
+              paintAccount();
+            }).catch(function () {
+              accountMsg('Profilo online non caricato. Controlla rete e regole Firestore.', false);
+            });
+          } else if (!user && onlineUser) {
+            onlineUser = null;
+            onlineProfile = null;
+            paintAccount();
+          }
+        });
+      }
       // Esporta: il profilo diventa un codice testo da copiare.
       // Dentro c'e' solo l'hash del PIN, mai il PIN in chiaro.
       document.getElementById('btnAccountExport').addEventListener('click', () => {
+        if (onlineUser) { accountMsg('Account online: e\' gia\' salvato sul server, niente da esportare.', true); return; }
         const acc = currentAccount();
         if (!acc) { accountMsg('Accedi prima, poi esporta.', false); return; }
         const code = btoa(unescape(encodeURIComponent(JSON.stringify(acc))));
@@ -1920,6 +2127,7 @@
         accountMsg('Codice pronto e copiato. Conservalo tu, vale come il profilo.', true);
       });
       document.getElementById('btnAccountImport').addEventListener('click', () => {
+        if (onlineUser) { accountMsg('Sei in un account online. Esci prima di importare un profilo locale.', false); return; }
         const raw = (document.getElementById('accountCode').value || '').trim();
         if (!raw) { accountMsg('Incolla prima il codice di salvataggio.', false); return; }
         let acc = null;
