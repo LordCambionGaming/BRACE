@@ -207,7 +207,7 @@
       <!-- passo 2: codice stanza -->
       <div id="netScreenJoin" class="hidden flex-col gap-4">
         <div class="text-neutral-400">Scrivi il codice che ti ha mandato chi ha creato la stanza.</div>
-        <input id="inputRoomCode" type="text" maxlength="10" placeholder="CODICE STANZA"
+        <input id="inputRoomCode" type="text" maxlength="12" placeholder="ES. K7X2"
           class="w-full bg-[#050507] border border-neutral-700 rounded-lg px-3 py-3 text-white text-center text-base font-bold uppercase outline-none focus:border-[#fde4a6]" />
         <button id="btnJoinRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">ENTRA</button>
         <button id="btnJoinBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">INDIETRO</button>
@@ -217,7 +217,7 @@
       <div id="netScreenLobby" class="hidden flex-col gap-4">
         <div class="text-center">
           <div class="text-neutral-500 tracking-[0.2em] text-[10px]">CODICE STANZA</div>
-          <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">BRACE-····</div>
+          <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">····</div>
           <div class="text-neutral-500 mt-1">Mandalo all'altro giocatore.</div>
         </div>
         <div class="flex flex-col gap-2 border-y border-neutral-800 py-3">
@@ -253,6 +253,7 @@
       <div class="text-xs text-neutral-400 tracking-wide">
         RECORD <strong id="bestScoreStart" class="text-[#fde4a6]">0</strong> &bull; PIANO <strong id="bestFloorStart" class="text-white">-1</strong>
       </div>
+      <div id="accountLine" class="text-[11px] text-neutral-400 tracking-wide -mt-3">Nessun account: i punti restano solo su questo dispositivo.</div>
 
       <div class="flex flex-col gap-2.5 w-full">
         <button id="btnStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
@@ -263,8 +264,36 @@
         </button>
         <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
+        <button id="btnAccount" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT</button>
         <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
       </div>
+    </div>
+  </div>
+
+  <!-- account locale: vive su questo dispositivo, il codice
+       di salvataggio serve per spostarlo su un altro -->
+  <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
+    <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Senza server l'account vive su questo dispositivo. Per spostarlo su un altro telefono o computer usa ESPORTA e incolla il codice con IMPORTA.</div>
+      <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">Nessun account attivo.</div>
+      <input id="accountName" type="text" maxlength="12" placeholder="NOME ACCOUNT" autocomplete="off"
+        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
+      <input id="accountPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN A 4 CIFRE" autocomplete="off"
+        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold tracking-[0.3em] outline-none focus:border-[#fde4a6]" />
+      <div class="flex gap-2">
+        <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA ACCOUNT</button>
+        <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ACCEDI</button>
+      </div>
+      <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ESCI DALL'ACCOUNT</button>
+      <textarea id="accountCode" rows="3" placeholder="CODICE DI SALVATAGGIO" spellcheck="false"
+        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-neutral-300 text-[10px] outline-none focus:border-[#fde4a6] break-all"></textarea>
+      <div class="flex gap-2">
+        <button id="btnAccountExport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">ESPORTA</button>
+        <button id="btnAccountImport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">IMPORTA</button>
+      </div>
+      <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
+      <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
     </div>
   </div>
 
@@ -441,6 +470,115 @@
           localStorage.setItem(SAVE_KEY, JSON.stringify(next));
         } catch (e) {}
         return next;
+      }
+
+      // Account locale. Il gioco sta su GitHub Pages e non ha un
+      // server per gli account, quindi i profili vivono nel
+      // localStorage di questo dispositivo. Il codice di
+      // salvataggio serve per spostare un profilo altrove.
+      // Il PIN non viene mai salvato in chiaro, solo il suo hash.
+      const ACCOUNTS_KEY = 'brace_accounts_v1';
+
+      function pinHash(name, pin) {
+        const text = 'brace:' + name.toLowerCase() + ':' + pin;
+        let h = 5381;
+        for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+        return h.toString(16);
+      }
+
+      function loadAccounts() {
+        try {
+          const d = JSON.parse(localStorage.getItem(ACCOUNTS_KEY));
+          if (d && d.accounts) return d;
+        } catch (e) {}
+        return { current: '', accounts: {} };
+      }
+
+      function storeAccounts(data) {
+        try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(data)); } catch (e) {}
+      }
+
+      function currentAccount() {
+        const data = loadAccounts();
+        return data.current ? (data.accounts[data.current] || null) : null;
+      }
+
+      function blankProfile(name, hash) {
+        return { name: name, pinHash: hash, totalPoints: 0, bestScore: 0,
+                 bestGold: 0, bestFloor: 1, games: 0, wins: 0 };
+      }
+
+      // A fine partita aggiorna il profilo attivo. Il flag counted
+      // evita di contare due volte la stessa partita, per esempio
+      // morte e risultato gara insieme.
+      let runCounted = false;
+      let raceCounted = false;
+      function finishRunOnAccount(wonRace) {
+        const data = loadAccounts();
+        const acc = data.current ? data.accounts[data.current] : null;
+        if (!acc) return;
+        if (!runCounted) {
+          runCounted = true;
+          acc.games += 1;
+          acc.totalPoints += state.score;
+          acc.bestScore = Math.max(acc.bestScore, state.score);
+          acc.bestFloor = Math.max(acc.bestFloor, state.floor);
+          if (state.player) acc.bestGold = Math.max(acc.bestGold, state.player.gold);
+        }
+        if (wonRace && !raceCounted) {
+          raceCounted = true;
+          acc.wins += 1;
+        }
+        storeAccounts(data);
+        paintAccount();
+      }
+
+      function accountMsg(text, ok) {
+        const el = document.getElementById('accountMsg');
+        el.textContent = text;
+        el.style.color = ok ? '#6ee7b7' : '#fda4af';
+      }
+
+      // Aggiorna menu principale e schermata account con nome,
+      // punti e statistiche del profilo attivo.
+      function paintAccount() {
+        const acc = currentAccount();
+        const line = document.getElementById('accountLine');
+        const stats = document.getElementById('accountStats');
+        if (!line || !stats) return;
+        if (acc) {
+          line.innerHTML = 'ACCOUNT <strong class="text-[#fde4a6]"></strong> &bull; <strong class="text-emerald-300"></strong> PUNTI';
+          line.querySelectorAll('strong')[0].textContent = acc.name;
+          line.querySelectorAll('strong')[1].textContent = acc.totalPoints;
+          stats.textContent = acc.name + ' \u00b7 ' + acc.totalPoints + ' punti totali \u00b7 record ' +
+            acc.bestScore + ' \u00b7 oro max ' + acc.bestGold + ' \u00b7 piano -' + acc.bestFloor +
+            ' \u00b7 partite ' + acc.games + ' \u00b7 gare vinte ' + acc.wins;
+          document.getElementById('bestScoreStart').textContent = acc.bestScore;
+          document.getElementById('bestFloorStart').textContent = '-' + acc.bestFloor;
+        } else {
+          line.textContent = 'Nessun account: i punti restano solo su questo dispositivo.';
+          stats.textContent = 'Nessun account attivo. Creane uno o accedi.';
+          const saved = loadSave();
+          document.getElementById('bestScoreStart').textContent = saved.bestScore;
+          document.getElementById('bestFloorStart').textContent = '-' + saved.bestFloor;
+        }
+      }
+
+      function readAccountForm() {
+        const name = (document.getElementById('accountName').value || '').trim().toUpperCase();
+        const pin = (document.getElementById('accountPin').value || '').trim();
+        if (name.length < 2) { accountMsg('Nome troppo corto, almeno 2 lettere.', false); return null; }
+        if (!/^\d{4}$/.test(pin)) { accountMsg('Il PIN deve essere di 4 cifre.', false); return null; }
+        return { name: name, pin: pin, key: name.toLowerCase() };
+      }
+
+      function activateAccount(key, acc) {
+        const data = loadAccounts();
+        data.current = key;
+        storeAccounts(data);
+        document.getElementById('inputTag').value = acc.name;
+        document.getElementById('accountPin').value = '';
+        paintAccount();
       }
 
       function loadGhosts() {
@@ -923,6 +1061,7 @@
         if (state.player && state.player.hp > 0) {
           saveStats(state.score, state.floor, state.player.gold, mine.tag);
         }
+        finishRunOnAccount(res.winner === net.role);
         const title = document.getElementById('raceTitle');
         const verdict = res.winner === 'draw' ? 'PAREGGIO' : (res.winner === net.role ? 'VITTORIA' : 'SCONFITTA');
         title.textContent = verdict;
@@ -1218,6 +1357,7 @@
           const tag = (document.getElementById('inputTag').value || loadSave().tag || 'ERRANTE').toUpperCase();
           saveGhost({ x: p.x, y: p.y, floor: state.floor, tag });
           const saved = saveStats(state.score, state.floor, p.gold, tag);
+          finishRunOnAccount(false);
           sendNet({ type: 'ghost', x: p.x, y: p.y, floor: state.floor, tag });
 
           document.getElementById('goFloor').textContent = `-${state.floor}`;
@@ -1301,7 +1441,7 @@
       function paintLobby() {
         const code = document.getElementById('lobbyCode');
         if (!code) return;
-        code.textContent = net.roomCode || 'BRACE-····';
+        code.textContent = (net.roomCode || '').replace(ROOM_PREFIX, '') || '····';
         const roleName = net.role === 'host' ? 'HOST' : 'OSPITE';
         document.getElementById('lobbyMe').textContent = `TU (${roleName})`;
         const meR = document.getElementById('lobbyMeReady');
@@ -1438,7 +1578,7 @@
             net.otherReady = false;
             net.otherTag = '';
             paintLobby();
-            setNetStatus(role === 'host' ? `L'altro e' uscito. Codice ancora valido: ${room}` : 'L\'host ha lasciato la stanza.', false);
+            setNetStatus(role === 'host' ? `L'altro e' uscito. Codice ancora valido: ${room.replace(ROOM_PREFIX, '')}` : 'L\'host ha lasciato la stanza.', false);
             computeFOV();
             updateHUD();
           } else {
@@ -1642,6 +1782,8 @@
       // forcedSeed arriva dalla lobby multigiocatore: stessa mappa
       // per tutti e due. Senza, seed casuale come sempre.
       function startGame(forcedSeed) {
+        runCounted = false;
+        raceCounted = false;
         state.started = true;
         state.over = false;
         state.floor = 1;
@@ -1716,13 +1858,81 @@
         gameOverOverlay.classList.remove('flex');
         const rov = document.getElementById('raceOverlay');
         rov.classList.add('hidden'); rov.classList.remove('flex');
-        const saved = loadSave();
-        document.getElementById('bestScoreStart').textContent = saved.bestScore;
-        document.getElementById('bestFloorStart').textContent = `-${saved.bestFloor}`;
+        paintAccount();
         startOverlay.classList.remove('hidden');
       }
       document.getElementById('btnMenu').addEventListener('click', backToMenu);
       document.getElementById('btnMenuOver').addEventListener('click', backToMenu);
+
+      // Account: crea, accedi, esci, esporta e importa il profilo.
+      const accountOverlay = document.getElementById('accountOverlay');
+      function openAccount() {
+        startOverlay.classList.add('hidden');
+        accountOverlay.classList.remove('hidden');
+        accountOverlay.classList.add('flex');
+        paintAccount();
+      }
+      function closeAccount() {
+        accountOverlay.classList.add('hidden');
+        accountOverlay.classList.remove('flex');
+        paintAccount();
+        startOverlay.classList.remove('hidden');
+      }
+      document.getElementById('btnAccount').addEventListener('click', openAccount);
+      document.getElementById('btnAccountBack').addEventListener('click', closeAccount);
+      document.getElementById('btnAccountCreate').addEventListener('click', () => {
+        const form = readAccountForm();
+        if (!form) return;
+        const data = loadAccounts();
+        if (data.accounts[form.key]) { accountMsg('Esiste gia un account con questo nome. Premi ACCEDI.', false); return; }
+        data.accounts[form.key] = blankProfile(form.name, pinHash(form.name, form.pin));
+        storeAccounts(data);
+        activateAccount(form.key, data.accounts[form.key]);
+        accountMsg('Account creato. Buona discesa, ' + form.name + '.', true);
+      });
+      document.getElementById('btnAccountLogin').addEventListener('click', () => {
+        const form = readAccountForm();
+        if (!form) return;
+        const data = loadAccounts();
+        const acc = data.accounts[form.key];
+        if (!acc) { accountMsg('Nessun account con questo nome su questo dispositivo.', false); return; }
+        if (acc.pinHash !== pinHash(form.name, form.pin)) { accountMsg('PIN sbagliato.', false); return; }
+        activateAccount(form.key, acc);
+        accountMsg('Bentornato, ' + acc.name + '.', true);
+      });
+      document.getElementById('btnAccountLogout').addEventListener('click', () => {
+        const data = loadAccounts();
+        data.current = '';
+        storeAccounts(data);
+        paintAccount();
+        accountMsg('Uscito. I punti restano salvati sul dispositivo.', true);
+      });
+      // Esporta: il profilo diventa un codice testo da copiare.
+      // Dentro c'e' solo l'hash del PIN, mai il PIN in chiaro.
+      document.getElementById('btnAccountExport').addEventListener('click', () => {
+        const acc = currentAccount();
+        if (!acc) { accountMsg('Accedi prima, poi esporta.', false); return; }
+        const code = btoa(unescape(encodeURIComponent(JSON.stringify(acc))));
+        const box = document.getElementById('accountCode');
+        box.value = code;
+        box.select();
+        if (navigator.clipboard) navigator.clipboard.writeText(code).catch(function () {});
+        accountMsg('Codice pronto e copiato. Conservalo tu, vale come il profilo.', true);
+      });
+      document.getElementById('btnAccountImport').addEventListener('click', () => {
+        const raw = (document.getElementById('accountCode').value || '').trim();
+        if (!raw) { accountMsg('Incolla prima il codice di salvataggio.', false); return; }
+        let acc = null;
+        try { acc = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) {}
+        if (!acc || !acc.name || !acc.pinHash) { accountMsg('Codice non valido.', false); return; }
+        const data = loadAccounts();
+        const key = String(acc.name).toLowerCase();
+        if (data.accounts[key] && !window.confirm('Esiste gia un account ' + acc.name + ' qui. Lo sostituisco con quello importato?')) return;
+        data.accounts[key] = Object.assign(blankProfile(String(acc.name).toUpperCase(), acc.pinHash), acc);
+        storeAccounts(data);
+        activateAccount(key, data.accounts[key]);
+        accountMsg('Account importato e attivo: ' + data.accounts[key].name + '.', true);
+      });
 
       // Crediti: si aprono dal menu principale e INDIETRO ci torna.
       const creditsOverlay = document.getElementById('creditsOverlay');
@@ -1750,6 +1960,8 @@
           } else {
             closeNet();
           }
+        } else if (!accountOverlay.classList.contains('hidden')) {
+          closeAccount();
         } else if (!creditsOverlay.classList.contains('hidden')) {
           document.getElementById('btnCreditsBack').click();
         } else if (state.started || state.over) {
@@ -1794,14 +2006,15 @@
         const tag = (document.getElementById('inputTag').value || 'HOST').toUpperCase();
         saveStats(state.score, state.floor, state.player ? state.player.gold : 0, tag);
         const room = ROOM_PREFIX + code;
-        document.getElementById('inputRoomCode').value = room;
+        document.getElementById('inputRoomCode').value = code;
         connectRelay(room, 'host');
       });
 
       document.getElementById('btnJoinRoom').addEventListener('click', () => {
         const raw = (document.getElementById('inputRoomCode').value || '').replace(/\s+/g, '').toUpperCase();
         if (!raw) return;
-        const target = raw.startsWith(ROOM_PREFIX) ? raw : ROOM_PREFIX + raw;
+        const clean = raw.startsWith(ROOM_PREFIX) ? raw.slice(ROOM_PREFIX.length) : raw;
+        const target = ROOM_PREFIX + clean;
         const tag = (document.getElementById('inputTag').value || 'P2').toUpperCase();
         saveStats(state.score, state.floor, state.player ? state.player.gold : 0, tag);
         connectRelay(target, 'client');
@@ -1868,6 +2081,8 @@
 
       window.addEventListener('keydown', (e) => {
         if (!netModal.classList.contains('hidden')) return;
+        if (!accountOverlay.classList.contains('hidden')) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         if (!state.started || state.over) return;
         const k = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -1884,9 +2099,10 @@
 
       window.onload = function () {
         const saved = loadSave();
-        document.getElementById('bestScoreStart').textContent = saved.bestScore;
-        document.getElementById('bestFloorStart').textContent = `-${saved.bestFloor}`;
-        if (saved.tag) document.getElementById('inputTag').value = saved.tag;
+        paintAccount();
+        const acc = currentAccount();
+        if (acc) document.getElementById('inputTag').value = acc.name;
+        else if (saved.tag) document.getElementById('inputTag').value = saved.tag;
 
         state.player = resetPlayer();
         initSnow();
@@ -1939,7 +2155,7 @@
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
       { t: 'MULTIPLAYER E GARA', h:
-        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo BRACE-AB12); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa.</p>' +
+        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa.</p>' +
         '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
         '<p>' + C('#fff', 'Endless:') + ' vince chi fa pi&ugrave; punti. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
         '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
