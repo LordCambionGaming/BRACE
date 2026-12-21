@@ -298,18 +298,18 @@
         <div class="text-[11px] text-neutral-400 leading-relaxed">Vecchio account con nickname e PIN: entra qui, poi colleghi la tua email vera senza perdere punti.</div>
         <input id="oldAccountName" type="text" maxlength="12" placeholder="NICKNAME VECCHIO ACCOUNT" autocomplete="username"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
-        <input id="oldAccountPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password"
+        <input id="oldAccountPin" type="password" placeholder="PIN (O NUOVA PASSWORD SE GIA IMPOSTATA)" autocomplete="current-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
         <button id="btnOldAccountLogin" class="btn-amber w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ENTRA COL VECCHIO ACCOUNT</button>
       </div>
       <div id="linkEmailBox" class="hidden flex-col gap-2 border border-[#fde4a6]/50 rounded-xl p-3">
         <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-xs">COLLEGA LA TUA EMAIL</div>
-        <div class="text-[11px] text-neutral-400 leading-relaxed">Sei dentro col vecchio account. Metti email vera e nuova password: stesso account, stessi punti, poi entri con email e password.</div>
+        <div class="text-[11px] text-neutral-400 leading-relaxed">Sei dentro col vecchio account. Metti email vera e nuova password: ti arriva una email di conferma, clicca il link e poi rientra con la nuova email e la password impostata. Stesso account, stessi punti.</div>
         <input id="linkEmail" type="email" placeholder="LA TUA EMAIL VERA" autocomplete="email"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
         <input id="linkNewPassword" type="password" minlength="6" placeholder="NUOVA PASSWORD (ALMENO 6 CARATTERI)" autocomplete="new-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <input id="linkPin" type="password" inputmode="numeric" placeholder="PIN ATTUALE PER CONFERMARE" autocomplete="current-password"
+        <input id="linkPin" type="password" placeholder="PIN ATTUALE PER CONFERMARE" autocomplete="current-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
         <button id="btnLinkEmail" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">COLLEGA EMAIL E PASSWORD</button>
       </div>
@@ -2268,6 +2268,13 @@
             return;
           }
           fbAuth.signInWithEmailAndPassword(emails[i], 'brace-' + pin)
+            .catch(function (err) {
+              const code = err && err.code ? err.code : '';
+              if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+                return fbAuth.signInWithEmailAndPassword(emails[i], pin);
+              }
+              throw err;
+            })
             .then(function (cred) {
               legacyLinkPending = true;
               document.getElementById('oldAccountPin').value = '';
@@ -2305,22 +2312,31 @@
         const btn = document.getElementById('btnLinkEmail');
         btn.disabled = true;
         accountMsg('Collego la tua email...', true);
-        let emailDone = !isLegacyUser(user);
+        // Ordine giusto: prima Firebase manda la email di
+        // conferma alla nuova email, poi si imposta la nuova
+        // password. La email cambia davvero solo quando
+        // l'utente clicca il link nella posta.
+        let verifySent = false;
         const credential = firebase.auth.EmailAuthProvider.credential(user.email, 'brace-' + pin);
         user.reauthenticateWithCredential(credential)
-          .then(function () {
-            if (emailDone) return Promise.resolve();
-            return user.updateEmail(email).then(function () { emailDone = true; });
+          .catch(function (err) {
+            const code = err && err.code ? err.code : '';
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+              const raw = firebase.auth.EmailAuthProvider.credential(user.email, pin);
+              return user.reauthenticateWithCredential(raw);
+            }
+            throw err;
           })
-          .then(function () { return user.updatePassword(next); })
+          .then(function () { return user.verifyBeforeUpdateEmail(email); })
           .then(function () {
-            legacyLinkPending = false;
-            document.getElementById('linkEmail').value = '';
+            verifySent = true;
+            return user.updatePassword(next);
+          })
+          .then(function () {
             document.getElementById('linkNewPassword').value = '';
             document.getElementById('linkPin').value = '';
             paintAccount();
-            loadLeaderboard();
-            accountMsg('Fatto: ora entri con ' + email + ' e la nuova password. Punti e record sono rimasti.', true);
+            accountMsg('Controlla la posta di ' + email + ' (anche lo spam) e clicca il link di conferma. Poi rientra con la nuova email e la password che hai impostato. Punti e record restano.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
@@ -2329,18 +2345,14 @@
               return;
             }
             if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-              accountMsg(emailDone
-                ? 'PIN sbagliato. L\'email risulta collegata: riprova col PIN giusto per finire con la nuova password.'
-                : 'PIN sbagliato. Email non collegata, riprova.', false);
+              accountMsg('PIN sbagliato. Niente e cambiato, riprova col PIN giusto.', false);
               return;
             }
-            if (code === 'auth/operation-not-allowed') {
-              accountMsg('Firebase blocca il cambio email diretto: va confermata la nuova email. Controlla la posta di ' + email + ' e poi rientra.', false);
+            if (verifySent) {
+              accountMsg('La email di conferma e partita verso ' + email + ', ma la nuova password non si e salvata. Clicca il link nella posta, poi rientra e cambiala da CAMBIA PASSWORD.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || (emailDone
-              ? 'Email collegata, ma nuova password non salvata. Riprova da qui col PIN attuale.'
-              : 'Collegamento non riuscito. Riprova.'), false);
+            accountMsg(firebaseErrorText(err) || 'Collegamento non riuscito. Niente e cambiato, riprova.', false);
           })
           .then(function () { btn.disabled = false; });
       });
