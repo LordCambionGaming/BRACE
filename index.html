@@ -273,6 +273,7 @@
         <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
         <button id="btnAccount" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT</button>
+        <button id="btnLeaderboard" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CLASSIFICA</button>
         <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
       </div>
     </div>
@@ -337,10 +338,18 @@
           class="bg-[#050507] border border-red-900 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-red-400" />
         <button id="btnConfirmDelete" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-red-700 text-white hover:bg-red-600 active:scale-95 transition">ELIMINA DEFINITIVAMENTE</button>
       </div>
-      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-xs pt-1">CLASSIFICA</div>
-      <div id="leaderboard" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed text-left">Caricamento classifica...</div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
       <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+    </div>
+  </div>
+
+  <!-- classifica: schermata sua dal menu, mostra il record
+       di una singola partita di ogni giocatore -->
+  <div id="leaderboardOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4">
+    <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">CLASSIFICA</div>
+      <div id="leaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Caricamento classifica...</div>
+      <button id="btnLeaderboardBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
     </div>
   </div>
 
@@ -3306,6 +3315,20 @@
         });
       }
 
+      // Classifica: schermata sua dal menu principale.
+      const leaderboardOverlay = document.getElementById('leaderboardOverlay');
+      document.getElementById('btnLeaderboard').addEventListener('click', () => {
+        startOverlay.classList.add('hidden');
+        leaderboardOverlay.classList.remove('hidden');
+        leaderboardOverlay.classList.add('flex');
+        loadLeaderboard();
+      });
+      document.getElementById('btnLeaderboardBack').addEventListener('click', () => {
+        leaderboardOverlay.classList.add('hidden');
+        leaderboardOverlay.classList.remove('flex');
+        startOverlay.classList.remove('hidden');
+      });
+
       // Crediti: si aprono dal menu principale e INDIETRO ci torna.
       const creditsOverlay = document.getElementById('creditsOverlay');
       document.getElementById('btnCredits').addEventListener('click', () => {
@@ -3334,6 +3357,8 @@
           }
         } else if (!accountOverlay.classList.contains('hidden')) {
           closeAccount();
+        } else if (!leaderboardOverlay.classList.contains('hidden')) {
+          document.getElementById('btnLeaderboardBack').click();
         } else if (!creditsOverlay.classList.contains('hidden')) {
           document.getElementById('btnCreditsBack').click();
         } else if (state.started || state.over) {
