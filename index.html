@@ -199,6 +199,10 @@
             class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white outline-none focus:border-[#fde4a6]" />
         </div>
         <div class="flex flex-col gap-1.5">
+          <label class="text-neutral-400">MODALITA (la sceglie chi crea la stanza)</label>
+          <button id="btnMode" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">GARA: uno contro l'altro</button>
+        </div>
+        <div id="goalRow" class="flex flex-col gap-1.5">
           <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
           <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: ultimo in piedi vince</button>
         </div>
@@ -222,6 +226,7 @@
           <div class="text-neutral-500 tracking-[0.2em] text-[10px]">CODICE STANZA</div>
           <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">····</div>
           <div class="text-neutral-500 mt-1">Mandalo all'altro giocatore.</div>
+          <div id="lobbyMode" class="text-cyan-300 font-bold mt-1">GARA</div>
         </div>
         <div class="flex flex-col gap-2 border-y border-neutral-800 py-3">
           <div class="flex justify-between items-center">
@@ -469,11 +474,13 @@
       // Stato multiplayer (isolato per non bloccare mai il single-player)
       const race = { done: false };
       let goalChoice = 'endless';
+      let modeChoice = 'race'; // 'race' gara, 'coop' insieme
       const net = {
         conn: null,
         paired: false,
         runSeed: null,
         goal: null,
+        mode: null, // 'race' oppure 'coop'
         role: null, // 'host' | 'client' | null
         roomCode: '',
         remote: null, // { tag, x, y, floor, hp, oil }
@@ -481,7 +488,18 @@
         otherReady: false, // l'altro ha premuto PRONTO
         otherTag: '',
         lobbyStarted: false, // partita gia' partita dalla lobby
-        lastSync: 0
+        lastSync: 0,
+        // Co-op tempo reale lento: l'host e' l'unico cervello.
+        // ally e' il personaggio dell'ospite simulato dall'host,
+        // coopTimer muove i mostri, i cooldown evitano lo spam.
+        ally: null,
+        coopTimer: null,
+        coopTickCount: 0,
+        coopEvents: [],
+        snapSeq: 0,
+        lastSnapSeq: 0,
+        lastActionAt: 0,
+        lastClientActionAt: 0
       };
 
       function loadSave() {
@@ -617,6 +635,61 @@
         }));
       }
 
+      // Chiave per confrontare i nomi utente: maiuscole, accenti
+      // e spazi non contano. Cosi' "Lord Cambion", "lordcambion"
+      // e " LORD  CAMBION " sono lo stesso nome e non possono
+      // esistere due account con quel nome in classifica.
+      function normalizeNameKey(name) {
+        return (name || '').trim().toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, '');
+      }
+
+      // Legge i nomi gia' usati nella raccolta players. I vecchi
+      // profili non hanno il campo nameKey, quindi si confronta
+      // anche il nome scritto nel documento.
+      function fetchTakenNameKeys(excludeUid) {
+        if (!fbDb) return Promise.reject(new Error('offline'));
+        return fbDb.collection('players').get().then(function (snap) {
+          const taken = {};
+          snap.forEach(function (doc) {
+            if (excludeUid && doc.id === excludeUid) return;
+            const d = doc.data() || {};
+            const key = normalizeNameKey(d.nameKey || d.name || '');
+            if (key) taken[key] = true;
+          });
+          return taken;
+        });
+      }
+
+      function isNameTaken(name) {
+        return fetchTakenNameKeys(null).then(function (taken) {
+          return !!taken[normalizeNameKey(name)];
+        });
+      }
+
+      // Per il primo accesso Google: se il nome e' gia' usato da
+      // un altro giocatore, aggiunge un numero in fondo invece
+      // di bloccare l'accesso. Esempio: MARIO, MARIO2, MARIO3.
+      // Il nome resta lungo al massimo 12 caratteri.
+      function uniqueProfileName(name, excludeUid) {
+        const base = (name || 'GIOCATORE').trim().slice(0, 12).trim() || 'GIOCATORE';
+        return fetchTakenNameKeys(excludeUid).then(function (taken) {
+          if (!taken[normalizeNameKey(base)]) return base;
+          for (let n = 2; n < 1000; n++) {
+            const suffix = String(n);
+            const candidate = base.slice(0, 12 - suffix.length).trimEnd() + suffix;
+            if (!taken[normalizeNameKey(candidate)]) return candidate;
+          }
+          return base;
+        }).catch(function () {
+          // Se la lettura fallisce non blocchiamo l'accesso:
+          // il profilo si crea col nome base e la classifica
+          // resta comunque leggibile.
+          return base;
+        });
+      }
+
       function profileFromDoc(name, d) {
         d = d || {};
         return { name: d.name || name, totalPoints: d.totalPoints || 0,
@@ -628,7 +701,8 @@
       // suo uid nella raccolta players.
       function saveOnlineProfile() {
         if (!fbDb || !onlineUser || !onlineProfile) return Promise.resolve(false);
-        const d = { name: onlineProfile.name, totalPoints: onlineProfile.totalPoints,
+        const d = { name: onlineProfile.name, nameKey: normalizeNameKey(onlineProfile.name),
+          totalPoints: onlineProfile.totalPoints,
           bestScore: onlineProfile.bestScore, bestGold: onlineProfile.bestGold,
           bestFloor: onlineProfile.bestFloor, games: onlineProfile.games,
           wins: onlineProfile.wins,
@@ -653,11 +727,17 @@
           const local = inheritLocal === false
             ? null
             : data.accounts[(fallbackName || '').toLowerCase()];
-          onlineProfile = local
-            ? profileFromDoc(fallbackName, local)
-            : profileFromDoc(fallbackName, null);
-          if (!onlineProfile.name) onlineProfile.name = fallbackName || 'GIOCATORE';
-          return saveOnlineProfile().then(function () { return onlineProfile; });
+          // Profilo nuovo: il nome deve essere unico. Per Google
+          // questo aggiunge un suffisso se serve, senza bloccare
+          // l'accesso. La registrazione email controlla prima e
+          // blocca, quindi qui il suffisso scatta solo in casi rari.
+          return uniqueProfileName(fallbackName || 'GIOCATORE', user.uid).then(function (uniqueName) {
+            onlineProfile = local
+              ? profileFromDoc(uniqueName, local)
+              : profileFromDoc(uniqueName, null);
+            onlineProfile.name = uniqueName;
+            return saveOnlineProfile().then(function () { return onlineProfile; });
+          });
         });
       }
 
@@ -1210,6 +1290,21 @@
           log(`BOSS: ${boss.name}! La scala e' sigillata.`, '#f97316');
         }
 
+        // Nomi stabili per nemici, oggetti e bracieri: in co-op
+        // servono per dire all'altro esattamente cosa e' cambiato.
+        state.enemies.forEach((e, i) => { if (!e.id) e.id = 'e' + state.floor + '-' + i + '-' + e.x + '-' + e.y; });
+        state.items.forEach((it, i) => { if (!it.id) it.id = 'i' + state.floor + '-' + i + '-' + it.x + '-' + it.y + '-' + it.type; });
+        state.braziers.forEach((b, i) => { if (!b.id) b.id = 'b' + state.floor + '-' + i + '-' + b.x + '-' + b.y; });
+        // In co-op l'ospite parte di fianco all'host, non sopra.
+        if (net.mode === 'coop' && net.role === 'client') {
+          const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+          for (const [ox, oy] of dirs) {
+            const tx = state.player.x + ox, ty = state.player.y + oy;
+            if (state.map[ty] && state.map[ty][tx] !== WALL && !state.enemies.some(e => e.x === tx && e.y === ty)) {
+              state.player.x = tx; state.player.y = ty; break;
+            }
+          }
+        }
         // Fantasmi locali sul piano corrente
         state.ghosts = loadGhosts().filter(g => g.floor === state.floor);
         computeFOV();
@@ -1278,6 +1373,386 @@
         try { net.conn.send(JSON.stringify(payload)); } catch (e) {}
       }
 
+      function isCoop() { return net.mode === 'coop' && net.paired; }
+
+      // ===== Co-op tempo reale lento, host cervello unico =====
+      // Solo l'host simula mostri, loot, danni, piano e morte.
+      // L'ospite manda solo intenti (muoviti di qua, bevi pozione)
+      // e disegna lo snapshot che l'host gli rimanda. Cosi' il
+      // mostro fa la stessa cosa su tutti e due gli schermi.
+      // I mostri agiscono con un tick ogni 500 ms, indipendente
+      // dai movimenti dei giocatori, e inseguono il piu' vicino.
+      // I giocatori si muovono liberi con un piccolo cooldown
+      // anti-spam, uguale per host e ospite.
+      const COOP_TICK_MS = 500;
+      const COOP_ACTION_COOLDOWN_MS = 200;
+
+      function isCoopHost() { return isCoop() && net.role === 'host'; }
+      function isCoopClient() { return isCoop() && net.role === 'client'; }
+
+      // Oro, inventario, XP e livello sono di squadra: li teniamo
+      // uguali sui due personaggi. HP e olio restano personali.
+      function syncSharedFields(src, dst) {
+        if (!src || !dst) return;
+        dst.gold = src.gold; dst.potions = src.potions; dst.flasks = src.flasks;
+        dst.xp = src.xp; dst.lv = src.lv; dst.nextXp = src.nextXp;
+        dst.atkMin = src.atkMin; dst.atkMax = src.atkMax; dst.maxHp = src.maxHp;
+        dst.maxOil = src.maxOil;
+      }
+
+      // Messaggio di squadra: l'host lo vede subito, l'ospite lo
+      // riceve dentro il prossimo snapshot.
+      function teamLog(msg, color, clientSfx) {
+        log(msg, color);
+        net.coopEvents.push({ msg: msg, color: color || '#d4d4d8', sfx: clientSfx || '' });
+        if (net.coopEvents.length > 12) net.coopEvents.shift();
+      }
+
+      // L'host tiene net.remote allineato all'alleato, cosi'
+      // disegno, luce e collisioni vedono la posizione vera.
+      function mirrorAllyRemote() {
+        if (!net.ally) return;
+        net.remote = {
+          tag: net.otherTag || 'P2', x: net.ally.x, y: net.ally.y,
+          floor: state.floor, hp: net.ally.hp, oil: net.ally.oil,
+          score: state.score, dead: net.ally.hp <= 0, started: true
+        };
+      }
+
+      function placeAllyNearHost() {
+        if (!net.ally) return;
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+        net.ally.x = state.player.x; net.ally.y = state.player.y;
+        for (const [ox, oy] of dirs) {
+          const tx = state.player.x + ox, ty = state.player.y + oy;
+          if (state.map[ty] && state.map[ty][tx] !== WALL &&
+              !state.enemies.some(e => e.x === tx && e.y === ty)) {
+            net.ally.x = tx; net.ally.y = ty; break;
+          }
+        }
+        mirrorAllyRemote();
+      }
+
+      // Snapshot completo dall'host all'ospite: e' la verita'.
+      function sendCoopSnapshot() {
+        if (!isCoopHost() || !net.ally) return;
+        mirrorAllyRemote();
+        net.snapSeq++;
+        sendNet({
+          type: 'coop_snapshot', seq: net.snapSeq,
+          floor: state.floor, score: state.score, over: state.over,
+          hostTag: myTag(), clientTag: net.otherTag || 'P2',
+          host: state.player, client: net.ally,
+          enemies: state.enemies, items: state.items, braziers: state.braziers,
+          events: net.coopEvents
+        });
+        net.coopEvents = [];
+      }
+
+      // L'ospite applica lo snapshot senza simulare niente.
+      function applyCoopSnapshot(data) {
+        if (!isCoopClient() || !state.started) return;
+        if (data.seq && data.seq <= net.lastSnapSeq) return;
+        net.lastSnapSeq = data.seq || net.lastSnapSeq;
+        if (data.floor !== state.floor) {
+          state.floor = data.floor;
+          generateFloor();
+        }
+        state.score = data.score || 0;
+        state.enemies = JSON.parse(JSON.stringify(data.enemies || []));
+        state.items = JSON.parse(JSON.stringify(data.items || []));
+        state.braziers = JSON.parse(JSON.stringify(data.braziers || []));
+        state.player = JSON.parse(JSON.stringify(data.client));
+        const host = data.host || {};
+        net.remote = {
+          tag: data.hostTag || 'HOST', x: host.x, y: host.y,
+          floor: state.floor, hp: host.hp, oil: host.oil,
+          score: state.score, dead: host.hp <= 0, started: true
+        };
+        (data.events || []).forEach(function (ev) {
+          log(ev.msg, ev.color);
+          if (ev.sfx && SFX[ev.sfx]) SFX[ev.sfx]();
+          if (ev.sfx === 'hurt') triggerHitFX(true);
+        });
+        computeFOV();
+        updateHUD();
+      }
+
+      // Morte in co-op: decide l'host, finisce per tutti e due,
+      // niente respawn. Punti contati una volta sola.
+      function checkCoopDeath() {
+        if (!isCoopHost() || race.done || !net.ally) return false;
+        let deadTag = null;
+        if (state.player.hp <= 0) { state.player.hp = 0; deadTag = myTag(); }
+        else if (net.ally.hp <= 0) { net.ally.hp = 0; deadTag = net.otherTag || 'P2'; }
+        if (!deadTag) return false;
+        state.over = true;
+        SFX.death();
+        const dead = state.player.hp <= 0 ? state.player : net.ally;
+        saveGhost({ x: dead.x, y: dead.y, floor: state.floor, tag: deadTag });
+        sendCoopSnapshot();
+        sendNet({ type: 'coop_end', tag: deadTag, score: state.score, floor: state.floor });
+        showCoopResult({ tag: deadTag, score: state.score });
+        return true;
+      }
+
+      // Azione di un giocatore, applicata solo dall'host.
+      // who vale 'host' oppure 'client'.
+      function applyCoopAction(who, dx, dy) {
+        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        const actor = who === 'host' ? state.player : net.ally;
+        const other = who === 'host' ? net.ally : state.player;
+        const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
+        if (actor.hp <= 0) return;
+        const nx = actor.x + dx, ny = actor.y + dy;
+        if (dx === 0 && dy === 0) return;
+        if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) return;
+        if (other.x === nx && other.y === ny) return;
+
+        const eIdx = state.enemies.findIndex(e => e.x === nx && e.y === ny);
+        if (eIdx !== -1) {
+          const e = state.enemies[eIdx];
+          const dmg = randInt(actor.atkMin, actor.atkMax);
+          e.hp -= dmg;
+          if (who === 'host') { SFX.hit(); triggerHitFX(false); }
+          if (e.hp <= 0) {
+            state.enemies.splice(eIdx, 1);
+            actor.xp += e.xp;
+            state.score += e.xp * 2;
+            if (who === 'host') SFX.kill();
+            if (e.isBoss) {
+              actor.gold += 80 + state.floor * 15;
+              actor.potions += 2;
+              actor.flasks += 2;
+              state.score += 300;
+              teamLog(e.name + ' sconfitto! La scala si e sbloccata!', '#fde047', 'kill');
+            } else {
+              teamLog(actorTag + ': ' + e.name + ' eliminata. +' + e.xp + ' XP.', '#fde047', 'kill');
+              const drop = Math.random();
+              const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
+              state.items.push({ x: e.x, y: e.y, type: dropType,
+                val: dropType === 'gold' ? 10 + state.floor * 5 : 1,
+                id: 'd' + state.floor + '-' + Date.now() + '-' + Math.floor(Math.random() * 99999) });
+            }
+            checkLevelUp(actor, other);
+          } else {
+            teamLog(actorTag + ' colpisce ' + e.name + ': ' + dmg + '.', '#4ade80', who === 'client' ? 'hit' : '');
+          }
+          syncSharedFields(actor, other);
+        } else if (state.map[ny][nx] !== WALL) {
+          if (who === 'host') SFX.step();
+          actor.x = nx; actor.y = ny;
+
+          for (let i = state.items.length - 1; i >= 0; i--) {
+            const it = state.items[i];
+            if (it.x === actor.x && it.y === actor.y) {
+              if (it.type === 'potion') { actor.potions++; teamLog('Loot squadra: pozione.', '#f87171', 'potion'); }
+              else if (it.type === 'oil') { actor.flasks++; teamLog('Loot squadra: olio.', '#fcd34d', 'oil'); }
+              else { actor.gold += it.val; state.score += it.val; teamLog('Loot squadra: +' + it.val + ' oro.', '#fde047', 'gold'); }
+              if (who === 'host') {
+                if (it.type === 'potion') SFX.potion();
+                else if (it.type === 'oil') SFX.oil();
+                else SFX.gold();
+              }
+              state.items.splice(i, 1);
+            }
+          }
+          syncSharedFields(actor, other);
+
+          for (const b of state.braziers) {
+            if (!b.lit && Math.hypot(b.x - actor.x, b.y - actor.y) <= 1.8) {
+              b.lit = true;
+              actor.oil = Math.min(actor.maxOil, actor.oil + 35);
+              actor.hp = Math.min(actor.maxHp, actor.hp + 20);
+              state.score += 30;
+              if (who === 'host') SFX.brazier();
+              teamLog(actorTag + ': braciere acceso. +20 HP, +35 olio.', '#fde4a6', 'brazier');
+            }
+          }
+
+          if (state.map[ny][nx] === STAIRS) {
+            const boss = getActiveBoss();
+            if (boss) {
+              teamLog('La scala e sigillata da ' + boss.name + '!', '#f97316', '');
+            } else {
+              state.floor++;
+              state.score += 100;
+              if (who === 'host') SFX.stairs();
+              generateFloor();
+              placeAllyNearHost();
+              teamLog('La squadra scende al piano -' + state.floor + '.', '#67e8f9', 'stairs');
+            }
+          }
+        } else {
+          return;
+        }
+        mirrorAllyRemote();
+        computeFOV();
+        updateHUD();
+        if (!checkCoopDeath()) sendCoopSnapshot();
+      }
+
+      // Pozione e olio in co-op: inventario di squadra, effetto
+      // personale. Sempre e solo l'host applica.
+      function applyCoopUse(who, itemType) {
+        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        const actor = who === 'host' ? state.player : net.ally;
+        const other = who === 'host' ? net.ally : state.player;
+        const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
+        if (itemType === 'potion') {
+          if (actor.potions <= 0) return;
+          actor.potions--;
+          actor.hp = Math.min(actor.maxHp, actor.hp + 40);
+          if (who === 'host') SFX.potion();
+          teamLog(actorTag + ': pozione. +40 HP.', '#4ade80', who === 'client' ? 'potion' : '');
+        } else {
+          if (actor.flasks <= 0) return;
+          actor.flasks--;
+          actor.oil = Math.min(actor.maxOil, actor.oil + 50);
+          if (who === 'host') SFX.oil();
+          teamLog(actorTag + ': olio. +50.', '#fde4a6', who === 'client' ? 'oil' : '');
+        }
+        syncSharedFields(actor, other);
+        mirrorAllyRemote();
+        computeFOV();
+        updateHUD();
+        sendCoopSnapshot();
+      }
+
+      // Tick dei mostri, solo host, ogni 500 ms. Ogni mostro
+      // guarda i due giocatori e sceglie il piu' vicino che
+      // riesce a vedere. Attacca al massimo una volta al secondo.
+      function coopMonsterTick() {
+        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        net.coopTickCount++;
+        const diff = getDifficulty(state.floor);
+        const players = [
+          { p: state.player, who: 'host', tag: myTag() },
+          { p: net.ally, who: 'client', tag: net.otherTag || 'P2' }
+        ];
+
+        // Olio e gelo scorrono col tempo, non coi passi.
+        for (const pl of players) {
+          pl.p.oil = Math.max(0, pl.p.oil - diff.oilDrain * 0.3);
+          if (pl.p.oil <= 0 && net.coopTickCount % 4 === 0) {
+            const coldDmg = state.floor >= 5 ? 2 : 1;
+            pl.p.hp -= coldDmg;
+            if (pl.who === 'host') SFX.cold();
+            teamLog('Gelo su ' + pl.tag + '. -' + coldDmg + ' HP.', '#38bdf8', pl.who === 'client' ? 'cold' : '');
+          }
+        }
+        if (checkCoopDeath()) return;
+
+        const actors = state.enemies.slice();
+        for (const e of actors) {
+          if (!state.enemies.includes(e)) continue;
+          // Bersaglio: il giocatore vivo piu' vicino.
+          let target = null, targetDist = 999;
+          for (const pl of players) {
+            if (pl.p.hp <= 0) continue;
+            const d = Math.hypot(pl.p.x - e.x, pl.p.y - e.y);
+            if (d < targetDist) { targetDist = d; target = pl; }
+          }
+          if (!target) continue;
+
+          // Il boss agisce una volta al secondo, cosi' il suo
+          // attacco segnalato si puo' schivare davvero.
+          if (e.isBoss) {
+            if (net.coopTickCount % 2 === 1) continue;
+            if (processBossTurn(e, target)) {
+              if (checkCoopDeath()) return;
+              continue;
+            }
+          }
+
+          if (e.atkCd > 0) e.atkCd--;
+          if (targetDist < 1.5) {
+            if (e.atkCd > 0) continue;
+            e.atkCd = 2; // prossimo attacco tra circa un secondo
+            const dmg = randInt(e.atkMin, e.atkMax);
+            target.p.hp -= dmg;
+            if (e.isBoss && e.pattern === 'frostCross') {
+              target.p.oil = Math.max(0, target.p.oil - 6);
+            }
+            if (target.who === 'host') { SFX.hurt(); triggerHitFX(true); }
+            teamLog(e.name + ' colpisce ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
+              target.who === 'client' ? 'hurt' : '');
+            if (checkCoopDeath()) return;
+          } else if (targetDist <= (e.isBoss ? 8.0 : 4.8) &&
+                     (e.isBoss || lineOfSight(e.x, e.y, target.p.x, target.p.y))) {
+            const sx = target.p.x > e.x ? 1 : (target.p.x < e.x ? -1 : 0);
+            const sy = target.p.y > e.y ? 1 : (target.p.y < e.y ? -1 : 0);
+            const tries = Math.abs(target.p.x - e.x) >= Math.abs(target.p.y - e.y)
+              ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
+            for (const [tx, ty] of tries) {
+              const nx = e.x + tx, ny = e.y + ty;
+              if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H &&
+                  state.map[ny][nx] !== WALL && !isOccupied(nx, ny)) {
+                e.x = nx; e.y = ny; break;
+              }
+            }
+          } else if (Math.random() < 0.2) {
+            const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            const [tx, ty] = dirs[Math.floor(Math.random() * 4)];
+            const nx = e.x + tx, ny = e.y + ty;
+            if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H &&
+                state.map[ny][nx] !== WALL && !isOccupied(nx, ny)) {
+              e.x = nx; e.y = ny;
+            }
+          }
+        }
+        mirrorAllyRemote();
+        computeFOV();
+        updateHUD();
+        sendCoopSnapshot();
+      }
+
+      function startCoopRealtime() {
+        stopCoopRealtime();
+        if (!isCoopHost()) return;
+        net.coopTimer = setInterval(coopMonsterTick, COOP_TICK_MS);
+      }
+
+      function stopCoopRealtime() {
+        if (net.coopTimer) { clearInterval(net.coopTimer); net.coopTimer = null; }
+      }
+
+      // Fine co-op: se uno cade, finisce per tutti e due.
+      // Niente respawn. Punti contati una volta sola.
+      function showCoopResult(res) {
+        if (race.done) return;
+        stopCoopRealtime();
+        race.done = true;
+        state.over = true;
+        gameOverOverlay.classList.add('hidden');
+        gameOverOverlay.classList.remove('flex');
+        const teamScore = Math.max(state.score, res.score || 0);
+        state.score = teamScore;
+        saveStats(teamScore, state.floor, state.player ? state.player.gold : 0, myTag());
+        finishRunOnAccount(false);
+        const title = document.getElementById('raceTitle');
+        title.textContent = 'SQUADRA CADUTA';
+        title.style.color = '#f87171';
+        document.getElementById('raceSub').textContent =
+          (res.tag || 'Un alleato') + " e' caduto. La partita finisce per tutti e due.";
+        const rows = document.getElementById('raceRows');
+        rows.textContent = '';
+        const row = document.createElement('div');
+        row.className = 'flex justify-between gap-3';
+        const left = document.createElement('span');
+        left.textContent = 'SQUADRA';
+        left.style.color = '#67e8f9';
+        const right = document.createElement('strong');
+        right.className = 'text-white';
+        right.textContent = '-' + state.floor + ' \u00b7 ' + teamScore + ' pt';
+        row.appendChild(left); row.appendChild(right);
+        rows.appendChild(row);
+        const ov = document.getElementById('raceOverlay');
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+        log('CO-OP: squadra caduta.', '#f87171');
+        updateHUD();
+      }
+
       // ===== Gara (versus) =====
       function goalLabel(g) { return g === 'endless' ? 'ENDLESS' : `PIANO -${g}`; }
       function raceKey(floor, score) {
@@ -1295,6 +1770,7 @@
       // Il client avvisa l'host con il suo stato (morto o piano raggiunto),
       // l'host risponde con race_end e tutti e due vedono lo stesso esito.
       function checkRace(trigger) {
+        if (net.mode === 'coop') return;
         if (net.role !== 'host' || !net.paired || race.done || !state.started || !net.goal) return;
         const r = net.remote || {};
         const me = { floor: state.floor, score: state.score };
@@ -1389,6 +1865,20 @@
         if (!net.paired || !net.goal) { bar.classList.add('hidden'); return; }
         bar.classList.remove('hidden');
         bar.textContent = '';
+        if (net.mode === 'coop') {
+          const addC = (txt, color, bold) => {
+            const sp = document.createElement('span');
+            sp.textContent = txt; sp.style.color = color;
+            if (bold) sp.style.fontWeight = '700';
+            bar.appendChild(sp);
+          };
+          addC('CO-OP', '#67e8f9', true);
+          addC('squadra -' + state.floor + ' \u00b7 ' + state.score + ' pt', '#fde4a6', true);
+          const rc = net.remote;
+          if (rc && rc.started) addC(String(rc.tag || 'P2').slice(0, 12) + ' HP ' + Math.max(0, Math.round(rc.hp || 0)), '#67e8f9');
+          else addC("(l'alleato non \u00e8 ancora partito)", '#737373');
+          return;
+        }
         const add = (txt, color, bold) => {
           const sp = document.createElement('span');
           sp.textContent = txt; sp.style.color = color;
@@ -1408,6 +1898,8 @@
       }
 
       function syncPlayerNet(force) {
+        // In co-op la verita' e' lo snapshot dell'host, niente state.
+        if (net.mode === 'coop') return;
         checkRace('me');
         const now = performance.now();
         if (!force && now - net.lastSync < 60) return;
@@ -1424,6 +1916,16 @@
 
       function step(dx, dy) {
         if (!state.started || state.over) return;
+        if (isCoop()) {
+          // Tempo reale lento: ci si muove liberi, ma con un
+          // piccolo cooldown uguale per tutti e due.
+          const now = performance.now();
+          if (now - net.lastActionAt < COOP_ACTION_COOLDOWN_MS) return;
+          net.lastActionAt = now;
+          if (net.role === 'host') applyCoopAction('host', dx, dy);
+          else sendNet({ type: 'coop_intent', dx: dx, dy: dy });
+          return;
+        }
         const p = state.player;
         const nx = p.x + dx;
         const ny = p.y + dy;
@@ -1452,9 +1954,10 @@
               } else {
                 log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
                 const drop = Math.random();
-                if (drop < 0.30) state.items.push({ x: e.x, y: e.y, type: 'potion', val: 1 });
-                else if (drop < 0.56) state.items.push({ x: e.x, y: e.y, type: 'oil', val: 1 });
-                else state.items.push({ x: e.x, y: e.y, type: 'gold', val: 10 + state.floor * 5 });
+                const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
+                state.items.push({ x: e.x, y: e.y, type: dropType,
+                  val: dropType === 'gold' ? 10 + state.floor * 5 : 1,
+                  id: 'd' + state.floor + '-' + Date.now() + '-' + Math.floor(Math.random() * 99999) });
               }
               checkLevelUp();
             } else {
@@ -1508,20 +2011,27 @@
         endTurn();
       }
 
-      function checkLevelUp() {
-        const p = state.player;
+      function checkLevelUp(p, other) {
+        p = p || state.player;
         while (p.xp >= p.nextXp) {
           p.xp -= p.nextXp;
           p.lv++;
           p.nextXp = Math.round(p.nextXp * 1.4);
           p.maxHp += 15; p.hp = p.maxHp;
           p.atkMin += 2; p.atkMax += 2;
-          SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80');
+          if (other) { syncSharedFields(p, other); other.hp = other.maxHp; }
+          if (isCoopHost()) teamLog('Squadra LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup');
+          else { SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80'); }
         }
       }
 
       function usePotion() {
         if (!state.started || state.over) return;
+        if (isCoop()) {
+          if (net.role === 'host') applyCoopUse('host', 'potion');
+          else sendNet({ type: 'coop_intent', use: 'potion' });
+          return;
+        }
         const p = state.player;
         if (p.potions <= 0) return log('Nessuna pozione.', '#737373');
         p.potions--; SFX.potion();
@@ -1532,6 +2042,11 @@
 
       function useOil() {
         if (!state.started || state.over) return;
+        if (isCoop()) {
+          if (net.role === 'host') applyCoopUse('host', 'oil');
+          else sendNet({ type: 'coop_intent', use: 'oil' });
+          return;
+        }
         const p = state.player;
         if (p.flasks <= 0) return log('Nessun olio.', '#737373');
         p.flasks--; SFX.oil();
@@ -1540,12 +2055,18 @@
         endTurn();
       }
 
-      function processBossTurn(boss) {
-        const p = state.player;
+      function processBossTurn(boss, target) {
+        // target in co-op e' { p, who, tag }, da solo e' il player.
+        const p = target && target.p ? target.p : state.player;
 
         // 1. Risolve attacco telegrafato
         if (boss.telegraph && boss.telegraph.length > 0) {
-          const hitPlayer = boss.telegraph.some(t => t.x === p.x && t.y === p.y);
+          const victims = isCoopHost() && net.ally
+            ? [{ p: state.player, who: 'host', tag: myTag() },
+               { p: net.ally, who: 'client', tag: net.otherTag || 'P2' }]
+            : [{ p: p, who: 'host', tag: myTag() }];
+          const hitList = victims.filter(v => boss.telegraph.some(t => t.x === v.p.x && t.y === v.p.y));
+          const hitPlayer = hitList.length > 0;
           // Divoratore di Braci spegne i bracieri colpiti
           if (boss.pattern === 'slam3x3') {
             for (const b of state.braziers) {
@@ -1557,13 +2078,18 @@
           }
           if (hitPlayer) {
             const dmg = Math.round((boss.atkMax + 3) * 1.4);
-            p.hp -= dmg;
-            SFX.hurt();
-            triggerHitFX(true);
-            log(`${boss.name} ti travolge: -${dmg} HP!`, '#ef4444');
-            if (boss.pattern === 'frostCross') {
-              p.oil = Math.max(0, p.oil - 10);
-              log('Il gelo drena -10 olio!', '#38bdf8');
+            for (const v of hitList) {
+              v.p.hp -= dmg;
+              if (boss.pattern === 'frostCross') v.p.oil = Math.max(0, v.p.oil - 10);
+              if (isCoopHost()) {
+                if (v.who === 'host') { SFX.hurt(); triggerHitFX(true); }
+                teamLog(boss.name + ' travolge ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
+                  v.who === 'client' ? 'hurt' : '');
+              } else {
+                SFX.hurt(); triggerHitFX(true);
+                log(`${boss.name} ti travolge: -${dmg} HP!`, '#ef4444');
+                if (boss.pattern === 'frostCross') log('Il gelo drena -10 olio!', '#38bdf8');
+              }
             }
           }
           boss.telegraph = [];
@@ -1596,7 +2122,8 @@
         const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
         if (boss.cooldown <= 0 && dist <= 6.5) {
           boss.telegraph = computeBossTelegraph(boss, p);
-          log(`${boss.name} carica un attacco! Spostati!`, '#fca5a5');
+          if (isCoopHost()) teamLog(boss.name + ' carica un attacco! Spostatevi!', '#fca5a5', 'boss');
+          else log(`${boss.name} carica un attacco! Spostati!`, '#fca5a5');
           return true;
         }
 
@@ -1605,6 +2132,8 @@
       }
 
       function endTurn() {
+        // In co-op non ci sono turni: pensa a tutto il tick host.
+        if (isCoop()) return;
         const p = state.player;
         const diff = getDifficulty(state.floor);
         p.oil = Math.max(0, p.oil - diff.oilDrain);
@@ -1631,9 +2160,10 @@
               p.oil = Math.max(0, p.oil - 6);
             }
           } else if (dist <= (e.isBoss ? 8.0 : 4.8) && (state.visible[e.y][e.x] || e.isBoss)) {
-            const sx = p.x > e.x ? 1 : (p.x < e.x ? -1 : 0);
-            const sy = p.y > e.y ? 1 : (p.y < e.y ? -1 : 0);
-            const tries = Math.abs(p.x - e.x) >= Math.abs(p.y - e.y) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
+            const tgt = p;
+            const sx = tgt.x > e.x ? 1 : (tgt.x < e.x ? -1 : 0);
+            const sy = tgt.y > e.y ? 1 : (tgt.y < e.y ? -1 : 0);
+            const tries = Math.abs(tgt.x - e.x) >= Math.abs(tgt.y - e.y) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
             for (const [tx, ty] of tries) {
               const nx = e.x + tx, ny = e.y + ty;
               if (state.map[ny][nx] !== WALL && !isOccupied(nx, ny)) { e.x = nx; e.y = ny; break; }
@@ -1710,10 +2240,28 @@
           computeFOV();
           updateHUD();
           checkRace('them');
+        } else if (data.type === 'coop_snapshot') {
+          applyCoopSnapshot(data);
+        } else if (data.type === 'coop_ready' && isCoopHost()) {
+          // L'ospite e' entrato in partita: mandagli la verita'.
+          sendCoopSnapshot();
+        } else if (data.type === 'coop_intent' && isCoopHost()) {
+          // Intento dell'ospite: l'host controlla il cooldown
+          // anti-spam e applica lui, come per le sue azioni.
+          const now = performance.now();
+          if (now - net.lastClientActionAt < COOP_ACTION_COOLDOWN_MS) return;
+          net.lastClientActionAt = now;
+          if (data.use === 'potion' || data.use === 'oil') applyCoopUse('client', data.use);
+          else applyCoopAction('client',
+            Math.max(-1, Math.min(1, data.dx | 0)),
+            Math.max(-1, Math.min(1, data.dy | 0)));
+        } else if (data.type === 'coop_end' && net.mode === 'coop') {
+          showCoopResult(data);
         } else if (data.type === 'race_end' && net.role === 'client') {
           showRaceResult(data);
         } else if (data.type === 'run' && net.role === 'client') {
           if (data.goal !== undefined) net.goal = data.goal;
+          if (data.mode !== undefined) net.mode = data.mode;
           if (data.seed !== net.runSeed) race.done = false;
           net.runSeed = data.seed;
           if (state.started && !state.over && state.runSeed !== data.seed) {
@@ -1727,6 +2275,7 @@
           // pronti tutti e due, l'host fa partire la partita.
           net.otherTag = data.tag || net.otherTag;
           net.otherReady = !!data.ready;
+          if (net.role === 'client' && data.mode !== undefined) { net.mode = data.mode; net.goal = data.goal; }
           paintLobby();
           checkLobbyStart();
         } else if (data.type === 'start' && net.role === 'client') {
@@ -1734,6 +2283,7 @@
           if (net.lobbyStarted) return;
           net.lobbyStarted = true;
           if (data.goal !== undefined) net.goal = data.goal;
+          if (data.mode !== undefined) net.mode = data.mode;
           net.runSeed = data.seed;
           race.done = false;
           closeNet();
@@ -1764,6 +2314,10 @@
         const code = document.getElementById('lobbyCode');
         if (!code) return;
         code.textContent = (net.roomCode || '').replace(ROOM_PREFIX, '') || '····';
+        const lm = document.getElementById('lobbyMode');
+        if (lm) lm.textContent = net.mode === 'coop'
+          ? 'CO-OP: insieme, loot e nemici condivisi'
+          : 'GARA' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'primo al piano -' + net.goal) : '');
         const roleName = net.role === 'host' ? 'HOST' : 'OSPITE';
         document.getElementById('lobbyMe').textContent = `TU (${roleName})`;
         const meR = document.getElementById('lobbyMeReady');
@@ -1803,18 +2357,22 @@
         const seed = randomSeed();
         net.runSeed = seed;
         race.done = false;
-        sendNet({ type: 'start', goal: net.goal, seed });
+        sendNet({ type: 'start', goal: net.goal, mode: net.mode, seed });
         closeNet();
         startGame(seed);
       }
 
       function disconnectNet() {
+        stopCoopRealtime();
+        net.ally = null;
+        net.coopEvents = [];
         net.remote = null;
         net.role = null;
         net.roomCode = '';
         net.paired = false;
         net.runSeed = null;
         net.goal = null;
+        net.mode = null;
         net.myReady = false;
         net.otherReady = false;
         net.otherTag = '';
@@ -1846,7 +2404,8 @@
         net.role = role;
         net.roomCode = room;
         net.paired = false;
-        net.goal = (role === 'host') ? goalChoice : null;
+        net.mode = (role === 'host') ? modeChoice : null;
+        net.goal = (role === 'host') ? (modeChoice === 'coop' ? 'coop' : goalChoice) : null;
         net.runSeed = (role === 'host') ? ((state.started && state.runSeed) ? state.runSeed : randomSeed()) : null;
         net.myReady = false;
         net.otherReady = false;
@@ -1888,10 +2447,10 @@
           } else if (data.type === '_joined') {
             net.paired = true;
             if (net.role === 'host') {
-              sendNet({ type: 'run', goal: net.goal, seed: net.runSeed });
+              sendNet({ type: 'run', goal: net.goal, mode: net.mode, seed: net.runSeed });
             }
             // Ci presentiamo: nome e se siamo gia' pronti.
-            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady });
+            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal });
             paintLobby();
             syncPlayerNet();
           } else if (data.type === '_left') {
@@ -2069,7 +2628,7 @@
         }
 
         // Alleato P2
-        if (net.remote && net.remote.floor === state.floor && state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]) {
+        if (net.remote && net.remote.floor === state.floor && (net.mode === 'coop' || (state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]))) {
           ctx.fillStyle = '#67e8f9';
           if (onScreen(net.remote.x, net.remote.y)) ctx.fillText('&', screenX(net.remote.x), screenY(net.remote.y));
         }
@@ -2129,12 +2688,34 @@
           state.runSeed = randomSeed();
           if (net.role === 'host') {
             net.runSeed = state.runSeed;
-            sendNet({ type: 'run', goal: net.goal, seed: state.runSeed });
+            sendNet({ type: 'run', goal: net.goal, mode: net.mode, seed: state.runSeed });
           }
         }
         generateFloor();
+        // Co-op tempo reale lento: l'host crea l'alleato, lo
+        // mette di fianco a se' e avvia il tick dei mostri.
+        // L'ospite chiede subito uno snapshot all'host.
+        stopCoopRealtime();
+        net.coopEvents = [];
+        net.snapSeq = 0;
+        net.lastSnapSeq = 0;
+        net.lastActionAt = -1000;
+        net.lastClientActionAt = -1000;
+        net.coopTickCount = 0;
+        if (net.mode === 'coop' && net.role === 'host') {
+          net.ally = resetPlayer();
+          syncSharedFields(state.player, net.ally);
+          placeAllyNearHost();
+          startCoopRealtime();
+          sendCoopSnapshot();
+        } else if (net.mode === 'coop' && net.role === 'client') {
+          net.ally = null;
+          sendNet({ type: 'coop_ready' });
+        } else {
+          net.ally = null;
+        }
         updateHUD();
-        log('Piano -1.', '#fde4a6');
+        log(net.mode === 'coop' ? 'CO-OP tempo reale: mostri ogni mezzo secondo, inseguono il piu vicino. Se uno cade, finisce per tutti e due.' : 'Piano -1.', '#67e8f9');
         resize();
         syncPlayerNet();
       }
@@ -2153,6 +2734,18 @@
         paintGoal();
       });
       paintGoal();
+      const btnMode = document.getElementById('btnMode');
+      function paintMode() {
+        btnMode.textContent = modeChoice === 'coop'
+          ? 'CO-OP: insieme contro il dungeon'
+          : "GARA: uno contro l'altro";
+        document.getElementById('goalRow').style.display = modeChoice === 'coop' ? 'none' : '';
+      }
+      btnMode.addEventListener('click', () => {
+        modeChoice = modeChoice === 'coop' ? 'race' : 'coop';
+        paintMode();
+      });
+      paintMode();
       document.getElementById('btnRaceOk').addEventListener('click', () => {
         const rov = document.getElementById('raceOverlay');
         rov.classList.add('hidden'); rov.classList.remove('flex');
@@ -2213,6 +2806,11 @@
       function createLocalAccount(form) {
         const data = loadAccounts();
         if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questa email. Premi ACCEDI.', false); return; }
+        const nameKey = normalizeNameKey(form.name);
+        const nameUsed = Object.keys(data.accounts).some(function (key) {
+          return normalizeNameKey(data.accounts[key].name) === nameKey;
+        });
+        if (nameUsed) { accountMsg('Nome utente gia usato. Scegline un altro.', false); return; }
         data.accounts[form.key] = blankProfile(form.name, passwordHash(form.email, form.password));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
@@ -2232,11 +2830,22 @@
         return loadOnlineProfile(user, form.name || (user.displayName || '').trim().slice(0, 12).toUpperCase(), inheritLocal).then(function () {
           document.getElementById('inputTag').value = onlineProfile.name;
           document.getElementById('accountPassword').value = '';
+          // Se il nome ha ricevuto un suffisso perche' era gia'
+          // usato, allinea anche il nome mostrato da Firebase.
+          if (form.name && normalizeNameKey(form.name) !== normalizeNameKey(onlineProfile.name) &&
+              user.updateProfile) {
+            user.updateProfile({ displayName: onlineProfile.name }).catch(function () {});
+          }
           paintAccount();
           loadLeaderboard();
-          accountMsg(created
-            ? 'Account online creato. Buona discesa, ' + onlineProfile.name + '.'
-            : 'Bentornato, ' + onlineProfile.name + '. Punti caricati dal server.', true);
+          if (created && form.name &&
+              normalizeNameKey(form.name) !== normalizeNameKey(onlineProfile.name)) {
+            accountMsg('Nome gia usato da un altro giocatore: il tuo nome in gioco e ' + onlineProfile.name + '.', true);
+          } else {
+            accountMsg(created
+              ? 'Account online creato. Buona discesa, ' + onlineProfile.name + '.'
+              : 'Bentornato, ' + onlineProfile.name + '. Punti caricati dal server.', true);
+          }
         });
       }
       function firebaseErrorText(err) {
@@ -2261,16 +2870,38 @@
         const form = readAccountForm(true);
         if (!form) return;
         if (!fbAuth) { createLocalAccount(form); return; }
+        const btn = document.getElementById('btnAccountCreate');
+        btn.disabled = true;
         manualAuth = true;
-        accountMsg('Creo l\'account online...', true);
-        fbAuth.createUserWithEmailAndPassword(form.email, form.password)
-          .then(function (cred) { return cred.user.updateProfile({ displayName: form.name }).catch(function () {}).then(function () { return afterOnlineLogin(cred.user, form, true); }); })
+        accountMsg('Controllo che il nome utente sia libero...', true);
+        let nameChecked = false;
+        // Prima il nome: se un altro giocatore lo usa gia',
+        // anche con maiuscole o spazi diversi, non si crea nulla.
+        isNameTaken(form.name)
+          .then(function (taken) {
+            nameChecked = true;
+            if (taken) {
+              manualAuth = false;
+              accountMsg('Nome utente gia usato. Scegline un altro.', false);
+              return null;
+            }
+            accountMsg('Creo l\'account online...', true);
+            return fbAuth.createUserWithEmailAndPassword(form.email, form.password)
+              .then(function (cred) { return cred.user.updateProfile({ displayName: form.name }).catch(function () {}).then(function () { return afterOnlineLogin(cred.user, form, true); }); });
+          })
           .catch(function (err) {
             manualAuth = false;
             const known = firebaseErrorText(err);
             if (known) { accountMsg(known, false); return; }
-            createLocalAccount(form);
-          });
+            // Se non riusciamo a controllare il nome sul server,
+            // meglio fermarsi che creare un doppione in classifica.
+            if (!nameChecked) {
+              accountMsg('Non riesco a controllare il nome utente sul server. Controlla la connessione e riprova.', false);
+              return;
+            }
+            if (!onlineUser) createLocalAccount(form);
+          })
+          .then(function () { btn.disabled = false; });
       });
       document.getElementById('btnAccountLogin').addEventListener('click', () => {
         const form = readAccountForm();
@@ -2290,14 +2921,18 @@
           });
       });
       // Password dimenticata: Firebase manda l'email di reset
-      // all'indirizzo scritto nel campo email.
+      // all'indirizzo scritto nel campo email. La pagina di
+      // reset la gestisce Firebase, quindi da qui non possiamo
+      // controllare che la nuova password sia diversa: lo
+      // ricordiamo nel messaggio. Il cambio dentro il gioco,
+      // invece, blocca la password uguale a quella attuale.
       document.getElementById('btnForgotPassword').addEventListener('click', () => {
         const email = readEmailField();
         if (!email) return;
         if (!fbAuth) { accountMsg('Recupero password non disponibile offline.', false); return; }
         accountMsg('Mando l\'email di recupero...', true);
         fbAuth.sendPasswordResetEmail(email)
-          .then(function () { accountMsg('Email di recupero inviata a ' + email + '. Controlla anche lo spam.', true); })
+          .then(function () { accountMsg('Email di recupero inviata a ' + email + '. Controlla anche lo spam e scegli una password diversa da quella precedente.', true); })
           .catch(function (err) { accountMsg(firebaseErrorText(err) || 'Invio non riuscito. Controlla l\'email e riprova.', false); });
       });
       // Accesso con Google tramite finestra popup: il
@@ -2424,6 +3059,10 @@
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accountMsg('Scrivi una email vera, per esempio nome@mail.it.', false); return; }
         if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
         if (!pin) { accountMsg('Scrivi il PIN attuale per confermare.', false); return; }
+        if (next === pin || next === 'brace-' + pin) {
+          accountMsg('La nuova password e uguale a quella attuale. Scegline una diversa.', false);
+          return;
+        }
         const user = onlineUser;
         const btn = document.getElementById('btnLinkEmail');
         btn.disabled = true;
@@ -2488,7 +3127,7 @@
         const next = document.getElementById('newPassword').value || '';
         if (!current) { accountMsg('Scrivi la password attuale.', false); return; }
         if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
-        if (next === current) { accountMsg('La nuova password e uguale a quella attuale.', false); return; }
+        if (next === current) { accountMsg('La nuova password e uguale a quella attuale. Scegline una diversa.', false); return; }
         const btn = document.getElementById('btnConfirmPassword');
         btn.disabled = true;
         accountMsg('Cambio password in corso...', true);
@@ -2695,7 +3334,7 @@
       // la partita parte insieme, senza altri clic.
       document.getElementById('btnReady').addEventListener('click', () => {
         net.myReady = !net.myReady;
-        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady });
+        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal });
         paintLobby();
         checkLobbyStart();
       });
@@ -2856,7 +3495,7 @@
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
       { t: 'MULTIPLAYER E GARA', h:
-        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa.</p>' +
+        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa. Chi crea sceglie ' + C('#fff', 'GARA') + ' (uno contro l&apos;altro) oppure ' + C('#67e8f9', 'CO-OP') + ': in co-op e tempo reale lento: i mostri si muovono ogni mezzo secondo e inseguono il giocatore piu vicino, loot, oro, XP e nemici sono condivisi, si scende insieme e se uno cade finisce per tutti e due, niente respawn. Chi crea la stanza e il cervello della partita, l altro manda solo i movimenti.</p>' +
         '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
         '<p>' + C('#fff', 'Endless:') + ' ultimo in piedi vince, chi muore perde e la partita finisce per tutti e due. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
         '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
