@@ -200,7 +200,7 @@
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
-          <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: vince chi fa pi&ugrave; punti</button>
+          <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: ultimo in piedi vince</button>
         </div>
         <button id="btnHostRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA STANZA</button>
         <button id="btnShowJoin" class="btn-amber w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer">ENTRA IN STANZA</button>
@@ -1296,11 +1296,14 @@
       // l'host risponde con race_end e tutti e due vedono lo stesso esito.
       function checkRace(trigger) {
         if (net.role !== 'host' || !net.paired || race.done || !state.started || !net.goal) return;
-        const r = net.remote;
-        if (!r || !r.started) return;
+        const r = net.remote || {};
         const me = { floor: state.floor, score: state.score };
         const them = { floor: r.floor || 1, score: r.score || 0 };
         const meDead = state.player.hp <= 0, themDead = !!r.dead;
+        // Se l'altro non ha ancora mandato il suo stato si aspetta,
+        // tranne quando sono morto io: in quel caso la gara deve
+        // chiudersi subito lo stesso, senza respawn.
+        if (!r.started && !meDead) return;
         let winner = null;
         let reason = '';
         if (typeof net.goal === 'number') {
@@ -1328,7 +1331,7 @@
         const res = {
           type: 'race_end', winner: winner, reason: reason || '', goal: net.goal,
           host: { tag: myTag(), floor: state.floor, score: state.score },
-          client: { tag: (r.tag || 'P2'), floor: r.floor || 1, score: r.score || 0 }
+          client: { tag: (r.tag || net.otherTag || 'P2'), floor: r.floor || 1, score: r.score || 0 }
         };
         sendNet(res);
         showRaceResult(res);
@@ -1654,12 +1657,37 @@
           finishRunOnAccount(false);
           sendNet({ type: 'ghost', x: p.x, y: p.y, floor: state.floor, tag });
 
-          document.getElementById('goFloor').textContent = `-${state.floor}`;
-          document.getElementById('goGold').textContent = p.gold;
-          document.getElementById('goScore').textContent = state.score;
-          document.getElementById('goBest').textContent = saved.bestScore;
-          gameOverOverlay.classList.remove('hidden');
-          gameOverOverlay.classList.add('flex');
+          if (net.paired && net.goal) {
+            // In multiplayer non si respawna e non si abbandona
+            // continuando: appena uno muore la partita finisce
+            // subito per tutti e due. Niente schermata SPENTO con
+            // RIPROVA, si va diretti al risultato della gara.
+            // L'host avvisa l'altro con race_end; il client manda
+            // il suo stato da morto e l'host chiude anche di la'.
+            // I punti sono gia' stati contati una volta sola qui
+            // sopra, showRaceResult non li riconta.
+            syncPlayerNet(true);
+            if (!race.done) {
+              const r = net.remote || {};
+              const mine = { tag: myTag(), floor: state.floor, score: state.score };
+              const other = { tag: r.tag || net.otherTag || 'P2', floor: r.floor || 1, score: r.score || 0 };
+              showRaceResult({
+                type: 'race_end',
+                winner: net.role === 'host' ? 'client' : 'host',
+                reason: 'death', goal: net.goal,
+                host: net.role === 'host' ? mine : other,
+                client: net.role === 'host' ? other : mine
+              });
+            }
+          } else {
+            // Da solo resta il game over classico con RIPROVA.
+            document.getElementById('goFloor').textContent = `-${state.floor}`;
+            document.getElementById('goGold').textContent = p.gold;
+            document.getElementById('goScore').textContent = state.score;
+            document.getElementById('goBest').textContent = saved.bestScore;
+            gameOverOverlay.classList.remove('hidden');
+            gameOverOverlay.classList.add('flex');
+          }
         }
 
         computeFOV();
@@ -2137,7 +2165,12 @@
         disconnectNet();
         startGame();
       });
-      document.getElementById('btnRestart').addEventListener('click', () => startGame());
+      document.getElementById('btnRestart').addEventListener('click', () => {
+        // RIPROVA vale solo da solo: in multiplayer chi muore
+        // non puo' respawnare dentro la stessa gara.
+        if (net.paired && net.goal) return;
+        startGame();
+      });
 
       // Torna al menu principale. Se una partita e' in corso chiede
       // conferma, cosi' un tocco sbagliato non butta via la run.
@@ -2825,7 +2858,7 @@
       { t: 'MULTIPLAYER E GARA', h:
         '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa.</p>' +
         '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
-        '<p>' + C('#fff', 'Endless:') + ' vince chi fa pi&ugrave; punti. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
+        '<p>' + C('#fff', 'Endless:') + ' ultimo in piedi vince, chi muore perde e la partita finisce per tutti e due. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
         '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
         '<p class="text-neutral-500">Nemici e oggetti non sono condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
     ];
