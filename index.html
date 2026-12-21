@@ -278,23 +278,19 @@
   <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Account online: nome e PIN, punti e record salvati su Firebase e uguali su ogni dispositivo. Se sei offline, il profilo locale di riserva resta su questo dispositivo e puoi spostarlo con ESPORTA e IMPORTA.</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Account online con nome e password oppure con Google: punti e record salvati su Firebase e uguali su ogni dispositivo.</div>
       <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">Nessun account attivo.</div>
       <input id="accountName" type="text" maxlength="12" placeholder="NOME ACCOUNT" autocomplete="off"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
-      <input id="accountPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN A 4 CIFRE" autocomplete="off"
-        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold tracking-[0.3em] outline-none focus:border-[#fde4a6]" />
+      <label for="accountPassword" class="text-[10px] text-neutral-500 font-bold tracking-[0.24em] -mb-2">PASSWORD</label>
+      <input id="accountPassword" type="password" minlength="6" placeholder="PASSWORD (ALMENO 6 CARATTERI)" autocomplete="current-password"
+        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
       <div class="flex gap-2">
         <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA ACCOUNT</button>
         <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ACCEDI</button>
       </div>
+      <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">ACCEDI CON GOOGLE</button>
       <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ESCI DALL'ACCOUNT</button>
-      <textarea id="accountCode" rows="3" placeholder="CODICE DI SALVATAGGIO" spellcheck="false"
-        class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-neutral-300 text-[10px] outline-none focus:border-[#fde4a6] break-all"></textarea>
-      <div class="flex gap-2">
-        <button id="btnAccountExport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">ESPORTA</button>
-        <button id="btnAccountImport" class="btn-amber flex-1 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">IMPORTA</button>
-      </div>
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-xs pt-1">CLASSIFICA</div>
       <div id="leaderboard" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed text-left">Caricamento classifica...</div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
@@ -477,15 +473,13 @@
         return next;
       }
 
-      // Account locale. Il gioco sta su GitHub Pages e non ha un
-      // server per gli account, quindi i profili vivono nel
-      // localStorage di questo dispositivo. Il codice di
-      // salvataggio serve per spostare un profilo altrove.
-      // Il PIN non viene mai salvato in chiaro, solo il suo hash.
+      // Profilo locale silenzioso di riserva, usato solo se
+      // Firebase non si raggiunge. La password non viene mai
+      // salvata in chiaro, solo il suo hash.
       const ACCOUNTS_KEY = 'brace_accounts_v1';
 
-      function pinHash(name, pin) {
-        const text = 'brace:' + name.toLowerCase() + ':' + pin;
+      function passwordHash(name, password) {
+        const text = 'brace:' + name.toLowerCase() + ':' + password;
         let h = 5381;
         for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
         return h.toString(16);
@@ -504,9 +498,11 @@
       }
 
       // Account online su Firebase. All'utente chiediamo solo
-      // nome e PIN: dentro, Firebase vede una email finta fatta
-      // dal nome e una password fatta dal PIN con un prefisso,
-      // perche' Firebase vuole almeno 6 caratteri.
+      // nome e password: dentro, Firebase vede una email finta
+      // fatta dal nome e la password con un prefisso fisso.
+      // Il prefisso resta quello di prima, cosi' gli account
+      // gia' creati continuano a entrare con la vecchia
+      // password corta scritta nel campo password.
       // Se Firebase non si raggiunge, il gioco resta giocabile
       // e si usa il profilo locale di riserva qui sopra.
       const firebaseConfig = {
@@ -536,7 +532,20 @@
         const clean = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         return (clean || 'giocatore') + '@brace.local';
       }
-      function accountPassword(pin) { return 'brace-' + pin; }
+      function firebasePassword(password) { return 'brace-' + password; }
+
+      // Nome da mostrare per chi entra con Google: il nome
+      // dell'account Google, tagliato a 12 caratteri come gli
+      // altri nomi del gioco. Se manca, un nome di riserva.
+      function googleProfileName(user) {
+        const name = ((user && user.displayName) || '').trim().slice(0, 12).trim();
+        return name.length >= 2 ? name : 'GIOCATORE';
+      }
+      function isGoogleUser(user) {
+        return !!(user && user.providerData && user.providerData.some(function (p) {
+          return p && p.providerId === 'google.com';
+        }));
+      }
 
       function profileFromDoc(name, d) {
         d = d || {};
@@ -560,9 +569,10 @@
       }
 
       // Carica il profilo dal server. Se non esiste ancora lo
-      // crea, portandosi dietro le statistiche del profilo
-      // locale con lo stesso nome, se c'era.
-      function loadOnlineProfile(user, fallbackName) {
+      // crea. Per nome e password si porta dietro le statistiche del
+      // profilo locale con lo stesso nome, se c'era. Per Google
+      // no: il primo accesso parte da zero.
+      function loadOnlineProfile(user, fallbackName, inheritLocal) {
         const ref = fbDb.collection('players').doc(user.uid);
         return ref.get().then(function (snap) {
           if (snap.exists) {
@@ -570,7 +580,9 @@
             return onlineProfile;
           }
           const data = loadAccounts();
-          const local = data.accounts[(fallbackName || '').toLowerCase()];
+          const local = inheritLocal === false
+            ? null
+            : data.accounts[(fallbackName || '').toLowerCase()];
           onlineProfile = local
             ? profileFromDoc(fallbackName, local)
             : profileFromDoc(fallbackName, null);
@@ -586,7 +598,7 @@
       }
 
       function blankProfile(name, hash) {
-        return { name: name, pinHash: hash, totalPoints: 0, bestScore: 0,
+        return { name: name, passwordHash: hash, totalPoints: 0, bestScore: 0,
                  bestGold: 0, bestFloor: 1, games: 0, wins: 0 };
       }
 
@@ -691,12 +703,16 @@
           });
       }
 
-      function readAccountForm() {
+      function readAccountForm(forCreate) {
         const name = (document.getElementById('accountName').value || '').trim().toUpperCase();
-        const pin = (document.getElementById('accountPin').value || '').trim();
+        const password = document.getElementById('accountPassword').value || '';
         if (name.length < 2) { accountMsg('Nome troppo corto, almeno 2 lettere.', false); return null; }
-        if (!/^\d{4}$/.test(pin)) { accountMsg('Il PIN deve essere di 4 cifre.', false); return null; }
-        return { name: name, pin: pin, key: name.toLowerCase() };
+        // Nuovi account: password vera, almeno 6 caratteri.
+        // In accesso accettiamo anche le vecchie password corte,
+        // cosi' gli account creati prima continuano a entrare.
+        if (forCreate && password.length < 6) { accountMsg('La password deve avere almeno 6 caratteri.', false); return null; }
+        if (!forCreate && !password) { accountMsg('Scrivi la password.', false); return null; }
+        return { name: name, password: password, key: name.toLowerCase() };
       }
 
       function activateAccount(key, acc) {
@@ -704,7 +720,7 @@
         data.current = key;
         storeAccounts(data);
         document.getElementById('inputTag').value = acc.name;
-        document.getElementById('accountPin').value = '';
+        document.getElementById('accountPassword').value = '';
         paintAccount();
       }
 
@@ -1991,7 +2007,7 @@
       document.getElementById('btnMenu').addEventListener('click', backToMenu);
       document.getElementById('btnMenuOver').addEventListener('click', backToMenu);
 
-      // Account: crea, accedi, esci, esporta e importa il profilo.
+      // Account: crea, accedi ed esci.
       const accountOverlay = document.getElementById('accountOverlay');
       function openAccount() {
         startOverlay.classList.add('hidden');
@@ -2013,7 +2029,7 @@
       function createLocalAccount(form) {
         const data = loadAccounts();
         if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questo nome. Premi ACCEDI.', false); return; }
-        data.accounts[form.key] = blankProfile(form.name, pinHash(form.name, form.pin));
+        data.accounts[form.key] = blankProfile(form.name, passwordHash(form.name, form.password));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
         accountMsg('Offline: profilo locale creato su questo dispositivo.', true);
@@ -2022,16 +2038,16 @@
         const data = loadAccounts();
         const acc = data.accounts[form.key];
         if (!acc) { accountMsg('Nessun account con questo nome. Se e\' nuovo premi CREA ACCOUNT.', false); return false; }
-        if (acc.pinHash !== pinHash(form.name, form.pin)) { accountMsg('PIN sbagliato.', false); return false; }
+        if ((acc.passwordHash || acc.pinHash) !== passwordHash(form.name, form.password)) { accountMsg('Password sbagliata.', false); return false; }
         activateAccount(form.key, acc);
         return true;
       }
-      function afterOnlineLogin(user, form, created) {
+      function afterOnlineLogin(user, form, created, inheritLocal) {
         manualAuth = false;
         onlineUser = user;
-        return loadOnlineProfile(user, form.name).then(function () {
+        return loadOnlineProfile(user, form.name, inheritLocal).then(function () {
           document.getElementById('inputTag').value = onlineProfile.name;
-          document.getElementById('accountPin').value = '';
+          document.getElementById('accountPassword').value = '';
           paintAccount();
           loadLeaderboard();
           accountMsg(created
@@ -2042,18 +2058,23 @@
       function firebaseErrorText(err) {
         const code = err && err.code ? err.code : '';
         if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questo nome. Premi ACCEDI.';
-        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'PIN sbagliato.';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Password sbagliata.';
         if (code === 'auth/user-not-found') return 'Nessun account con questo nome. Premi CREA ACCOUNT.';
         if (code === 'auth/too-many-requests') return 'Troppi tentativi. Aspetta un minuto e riprova.';
+        if (code === 'auth/operation-not-allowed') return 'Accesso con Google non attivo: va acceso in Firebase, Authentication, Metodo di accesso, Google.';
+        if (code === 'auth/unauthorized-domain') return 'Questo dominio non e autorizzato per l\'accesso Google: va aggiunto in Firebase, Authentication, Impostazioni, Domini autorizzati.';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Finestra Google chiusa prima di finire. Riprova quando vuoi.';
+        if (code === 'auth/account-exists-with-different-credential') return 'Esiste gia un account con questa email ma con un altro metodo di accesso.';
+        if (code === 'auth/network-request-failed') return 'Rete non raggiungibile. Controlla la connessione e riprova.';
         return '';
       }
       document.getElementById('btnAccountCreate').addEventListener('click', () => {
-        const form = readAccountForm();
+        const form = readAccountForm(true);
         if (!form) return;
         if (!fbAuth) { createLocalAccount(form); return; }
         manualAuth = true;
         accountMsg('Creo l\'account online...', true);
-        fbAuth.createUserWithEmailAndPassword(accountEmail(form.name), accountPassword(form.pin))
+        fbAuth.createUserWithEmailAndPassword(accountEmail(form.name), firebasePassword(form.password))
           .then(function (cred) { return afterOnlineLogin(cred.user, form, true); })
           .catch(function (err) {
             manualAuth = false;
@@ -2068,7 +2089,7 @@
         if (!fbAuth) { if (loginLocalAccount(form)) accountMsg('Bentornato, ' + form.name + '.', true); return; }
         manualAuth = true;
         accountMsg('Accesso in corso...', true);
-        fbAuth.signInWithEmailAndPassword(accountEmail(form.name), accountPassword(form.pin))
+        fbAuth.signInWithEmailAndPassword(accountEmail(form.name), firebasePassword(form.password))
           .then(function (cred) { return afterOnlineLogin(cred.user, form, false); })
           .catch(function (err) {
             manualAuth = false;
@@ -2077,6 +2098,34 @@
             if (loginLocalAccount(form)) {
               accountMsg('Server non raggiungibile: entrato col profilo locale.', true);
             }
+          });
+      });
+      // Accesso con Google. Prima prova la finestrella popup;
+      // se il browser la blocca, ripiega sul reindirizzamento
+      // alla pagina Google e ritorno. Al primo accesso il
+      // profilo nasce con le statistiche a zero.
+      document.getElementById('btnAccountGoogle').addEventListener('click', () => {
+        if (!fbAuth) { accountMsg('Accesso online non disponibile. Usa nome e password.', false); return; }
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        manualAuth = true;
+        accountMsg('Apro l\'accesso Google...', true);
+        fbAuth.signInWithPopup(provider)
+          .then(function (cred) {
+            const created = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
+            return afterOnlineLogin(cred.user, { name: googleProfileName(cred.user) }, created, false);
+          })
+          .catch(function (err) {
+            const code = err && err.code ? err.code : '';
+            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+              accountMsg('Popup bloccato: passo al reindirizzamento Google...', true);
+              return fbAuth.signInWithRedirect(provider).catch(function (err2) {
+                manualAuth = false;
+                accountMsg(firebaseErrorText(err2) || 'Accesso Google non riuscito. Riprova.', false);
+              });
+            }
+            manualAuth = false;
+            accountMsg(firebaseErrorText(err) || 'Accesso Google non riuscito. Riprova.', false);
           });
       });
       document.getElementById('btnAccountLogout').addEventListener('click', () => {
@@ -2096,11 +2145,23 @@
       // Sessione ricordata: se eri gia' entrato, al riavvio il
       // profilo si ricarica da solo dal server.
       if (fbAuth) {
+        // Se l'accesso Google e' avvenuto con reindirizzamento,
+        // qui raccogliamo l'esito al ritorno sulla pagina. Il
+        // profilo lo carica comunque onAuthStateChanged sotto;
+        // qui ci interessa mostrare gli errori, per esempio
+        // provider non attivo o dominio non autorizzato.
+        fbAuth.getRedirectResult().catch(function (err) {
+          manualAuth = false;
+          accountMsg(firebaseErrorText(err) || 'Accesso Google non riuscito. Riprova.', false);
+        });
         fbAuth.onAuthStateChanged(function (user) {
           if (user && !onlineUser && !manualAuth) {
             onlineUser = user;
-            const guess = (user.email || '').split('@')[0].toUpperCase();
-            loadOnlineProfile(user, guess).then(function () {
+            const google = isGoogleUser(user);
+            const guess = google
+              ? googleProfileName(user)
+              : (user.email || '').split('@')[0].toUpperCase();
+            loadOnlineProfile(user, guess, !google).then(function () {
               document.getElementById('inputTag').value = onlineProfile.name;
               paintAccount();
             }).catch(function () {
@@ -2113,34 +2174,6 @@
           }
         });
       }
-      // Esporta: il profilo diventa un codice testo da copiare.
-      // Dentro c'e' solo l'hash del PIN, mai il PIN in chiaro.
-      document.getElementById('btnAccountExport').addEventListener('click', () => {
-        if (onlineUser) { accountMsg('Account online: e\' gia\' salvato sul server, niente da esportare.', true); return; }
-        const acc = currentAccount();
-        if (!acc) { accountMsg('Accedi prima, poi esporta.', false); return; }
-        const code = btoa(unescape(encodeURIComponent(JSON.stringify(acc))));
-        const box = document.getElementById('accountCode');
-        box.value = code;
-        box.select();
-        if (navigator.clipboard) navigator.clipboard.writeText(code).catch(function () {});
-        accountMsg('Codice pronto e copiato. Conservalo tu, vale come il profilo.', true);
-      });
-      document.getElementById('btnAccountImport').addEventListener('click', () => {
-        if (onlineUser) { accountMsg('Sei in un account online. Esci prima di importare un profilo locale.', false); return; }
-        const raw = (document.getElementById('accountCode').value || '').trim();
-        if (!raw) { accountMsg('Incolla prima il codice di salvataggio.', false); return; }
-        let acc = null;
-        try { acc = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) {}
-        if (!acc || !acc.name || !acc.pinHash) { accountMsg('Codice non valido.', false); return; }
-        const data = loadAccounts();
-        const key = String(acc.name).toLowerCase();
-        if (data.accounts[key] && !window.confirm('Esiste gia un account ' + acc.name + ' qui. Lo sostituisco con quello importato?')) return;
-        data.accounts[key] = Object.assign(blankProfile(String(acc.name).toUpperCase(), acc.pinHash), acc);
-        storeAccounts(data);
-        activateAccount(key, data.accounts[key]);
-        accountMsg('Account importato e attivo: ' + data.accounts[key].name + '.', true);
-      });
 
       // Crediti: si aprono dal menu principale e INDIETRO ci torna.
       const creditsOverlay = document.getElementById('creditsOverlay');
