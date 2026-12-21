@@ -331,6 +331,14 @@
 
       let cellW = 14;
       let cellH = 20;
+      // Camera per schermi piccoli: su mobile non mostriamo tutta la
+      // mappa schiacciata, ma una finestra grande centrata sul player.
+      // viewCols e viewRows dicono quante celle entrano nello schermo,
+      // camX e camY sono la cella in alto a sinistra della finestra.
+      let viewCols = 50;
+      let viewRows = 24;
+      let camX = 0;
+      let camY = 0;
       let fontSize = 15;
       let time = 0;
       let lastTs = 0;
@@ -1314,11 +1322,28 @@
         const cw = container.clientWidth - 8;
         const ch = container.clientHeight - 8;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        cellW = Math.max(6, Math.floor(Math.min(cw / MAP_W, (ch / MAP_H) * 0.65)));
+
+        // Quanto sarebbero grandi le celle mostrando tutta la mappa.
+        const fitCellW = Math.floor(Math.min(cw / MAP_W, (ch / MAP_H) * 0.65));
+
+        if (fitCellW >= 16) {
+          // Schermo grande: mappa intera, come prima.
+          cellW = fitCellW;
+          viewCols = MAP_W;
+          viewRows = MAP_H;
+        } else {
+          // Schermo piccolo: celle grandi e leggibili, circa 24 pixel,
+          // e camera che segue il player. Si vede solo un pezzo di
+          // mappa alla volta, ma si gioca bene.
+          cellW = 24;
+          viewCols = Math.max(9, Math.min(MAP_W, Math.floor(cw / cellW)));
+          cellW = Math.floor(cw / viewCols);
+          viewRows = Math.max(9, Math.min(MAP_H, Math.floor(ch / (cellW / 0.65))));
+        }
         cellH = Math.max(9, Math.floor(cellW / 0.65));
         fontSize = Math.max(8, Math.floor(cellH * 0.88));
 
-        const tw = cellW * MAP_W, th = cellH * MAP_H;
+        const tw = cellW * viewCols, th = cellH * viewRows;
         canvas.width = Math.floor(tw * dpr);
         canvas.height = Math.floor(th * dpr);
         canvas.style.width = tw + 'px';
@@ -1327,6 +1352,21 @@
         ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+      }
+
+      // Sposta la camera in modo che il player stia al centro,
+      // senza uscire dai bordi della mappa.
+      function updateCamera() {
+        camX = Math.max(0, Math.min(MAP_W - viewCols, state.player.x - Math.floor(viewCols / 2)));
+        camY = Math.max(0, Math.min(MAP_H - viewRows, state.player.y - Math.floor(viewRows / 2)));
+      }
+
+      // Da coordinate mappa a coordinate schermo, tenendo conto
+      // della camera. Usata per tutto quello che disegniamo.
+      function screenX(mapX) { return (mapX - camX) * cellW + cellW / 2; }
+      function screenY(mapY) { return (mapY - camY) * cellH + cellH / 2; }
+      function onScreen(mapX, mapY) {
+        return mapX >= camX && mapX < camX + viewCols && mapY >= camY && mapY < camY + viewRows;
       }
 
       function render(ts) {
@@ -1339,13 +1379,14 @@
         ctx.fillStyle = '#050507';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+        updateCamera();
         const hw = cellW / 2, hh = cellH / 2;
         const activeBoss = getActiveBoss();
 
-        for (let y = 0; y < MAP_H; y++) {
-          for (let x = 0; x < MAP_W; x++) {
+        for (let y = camY; y < camY + viewRows; y++) {
+          for (let x = camX; x < camX + viewCols; x++) {
             if (!state.explored[y][x]) continue;
-            const px = x * cellW + hw, py = y * cellH + hh;
+            const px = screenX(x), py = screenY(y);
             const tile = state.map[y][x];
             const vis = state.visible[y][x];
             const lv = state.light[y][x] * flk;
@@ -1371,9 +1412,10 @@
           const pulse = 0.22 + 0.14 * Math.sin(time * 12);
           for (const t of activeBoss.telegraph) {
             ctx.fillStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
-            ctx.fillRect(t.x * cellW, t.y * cellH, cellW, cellH);
+            if (!onScreen(t.x, t.y)) continue;
+            ctx.fillRect((t.x - camX) * cellW, (t.y - camY) * cellH, cellW, cellH);
             ctx.fillStyle = '#fecaca';
-            ctx.fillText('!', t.x * cellW + hw, t.y * cellH + hh);
+            ctx.fillText('!', screenX(t.x), screenY(t.y));
           }
         }
 
@@ -1382,20 +1424,21 @@
           if (!state.explored[g.y] || !state.explored[g.y][g.x]) continue;
           const alpha = 0.35 + 0.35 * Math.sin(time * 4 + g.x);
           ctx.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(2)})`;
-          ctx.fillText('†', g.x * cellW + hw, g.y * cellH + hh);
+          if (onScreen(g.x, g.y)) ctx.fillText('†', screenX(g.x), screenY(g.y));
         }
 
         // Bracieri
         for (const b of state.braziers) {
           if (!state.explored[b.y][b.x]) continue;
           ctx.fillStyle = b.lit ? (Math.sin(time * 9 + b.x) > 0 ? '#fde4a6' : '#ff9b42') : '#737373';
-          ctx.fillText('*', b.x * cellW + hw, b.y * cellH + hh);
+          if (onScreen(b.x, b.y)) ctx.fillText('*', screenX(b.x), screenY(b.y));
         }
 
         // Oggetti
         for (const it of state.items) {
           if (!state.visible[it.y][it.x]) continue;
-          const px = it.x * cellW + hw, py = it.y * cellH + hh;
+          if (!onScreen(it.x, it.y)) continue;
+          const px = screenX(it.x), py = screenY(it.y);
           ctx.fillStyle = it.type === 'potion' ? '#f87171' : (it.type === 'oil' ? '#fcd34d' : '#fde047');
           ctx.fillText(it.type === 'potion' ? 'p' : (it.type === 'oil' ? 'o' : '$'), px, py);
         }
@@ -1406,23 +1449,23 @@
           if (e.isBoss) {
             ctx.fillStyle = e.enraged ? '#ef4444' : e.color;
             ctx.font = `800 ${Math.floor(fontSize * 1.15)}px 'JetBrains Mono', 'Courier New', monospace`;
-            ctx.fillText(e.char, e.x * cellW + hw, e.y * cellH + hh);
+            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
             ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
           } else {
             ctx.fillStyle = e.color;
-            ctx.fillText(e.char, e.x * cellW + hw, e.y * cellH + hh);
+            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
           }
         }
 
         // Alleato P2
         if (net.remote && net.remote.floor === state.floor && state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]) {
           ctx.fillStyle = '#67e8f9';
-          ctx.fillText('&', net.remote.x * cellW + hw, net.remote.y * cellH + hh);
+          if (onScreen(net.remote.x, net.remote.y)) ctx.fillText('&', screenX(net.remote.x), screenY(net.remote.y));
         }
 
         // Giocatore
         ctx.fillStyle = '#ffffff';
-        ctx.fillText('@', state.player.x * cellW + hw, state.player.y * cellH + hh);
+        ctx.fillText('@', screenX(state.player.x), screenY(state.player.y));
 
         // Neve
         for (const s of (opts.fx ? state.snow : [])) {
@@ -1437,10 +1480,10 @@
           if (l > 0.14) {
             const idx = Math.min(SNOW_CHARS.length - 1, Math.floor(l * SNOW_CHARS.length));
             ctx.fillStyle = lightColor(Math.min(1, l + 0.25));
-            ctx.fillText(SNOW_CHARS[idx], s.x * cellW + hw, s.y * cellH + hh);
+            if (onScreen(s.x, s.y)) ctx.fillText(SNOW_CHARS[idx], screenX(s.x), screenY(s.y));
           } else {
             ctx.fillStyle = 'rgba(110, 120, 140, 0.24)';
-            ctx.fillText('.', s.x * cellW + hw, s.y * cellH + hh);
+            if (onScreen(s.x, s.y)) ctx.fillText('.', screenX(s.x), screenY(s.y));
           }
         }
 
@@ -1550,17 +1593,22 @@
       btnPad.addEventListener('click', () => { opts.pad = !opts.pad; saveOpts(); applyOpts(); });
       applyOpts();
 
-      // Controllo touch
+      // Controllo touch: tocchi una zona dello schermo e il
+      // personaggio va in quella direzione. Tenendo premuto
+      // continua a camminare, toccando il centro aspetta.
       (function () {
         let dir = null, timer = null;
         const dirFromEvent = (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const ddx = (e.clientX - rect.left) - (state.player.x + 0.5) * cellW;
-          const ddy = (e.clientY - rect.top) - (state.player.y + 0.5) * cellH;
-          const ax = Math.abs(ddx) / cellW, ay = Math.abs(ddy) / cellH;
-          if (ax < 0.5 && ay < 0.5) return [0, 0];
-          if (ax >= ay) return [ddx > 0 ? 1 : -1, 0];
-          return [0, ddy > 0 ? 1 : -1];
+          // Le zone sono fisse rispetto allo schermo, non rispetto
+          // al personaggio: destra dello schermo vuol dire sempre
+          // destra, anche se il personaggio e' vicino al bordo.
+          // Il centro dello schermo e' la zona per aspettare.
+          const rect = container.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          if (Math.abs(nx) < 0.14 && Math.abs(ny) < 0.14) return [0, 0];
+          if (Math.abs(nx) >= Math.abs(ny)) return [nx > 0 ? 1 : -1, 0];
+          return [0, ny > 0 ? 1 : -1];
         };
         const stop = () => { dir = null; if (timer) { clearInterval(timer); timer = null; } };
         container.style.touchAction = 'none';
