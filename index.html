@@ -707,9 +707,22 @@
           bestFloor: onlineProfile.bestFloor, games: onlineProfile.games,
           wins: onlineProfile.wins,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        const pendingKey = 'brace_pending_profile_' + onlineUser.uid;
         return fbDb.collection('players').doc(onlineUser.uid).set(d, { merge: true })
-          .then(function () { return true; })
-          .catch(function () { return false; });
+          .then(function () {
+            // Salvato davvero: via la copia di riserva locale.
+            try { localStorage.removeItem(pendingKey); } catch (e) {}
+            return true;
+          })
+          .catch(function (err) {
+            // Se Firestore rifiuta (per esempio regole senza update)
+            // i punti NON si perdono: restano salvati sul dispositivo
+            // e vengono rimandati al prossimo accesso.
+            try { localStorage.setItem(pendingKey, JSON.stringify(onlineProfile)); } catch (e) {}
+            accountMsg('Punti non salvati online (' + ((err && err.code) || 'errore') +
+              '): restano sul dispositivo e riprovo al prossimo accesso. Controlla le regole Firestore: serve update sul proprio profilo.', false);
+            return false;
+          });
       }
 
       // Carica il profilo dal server. Se non esiste ancora lo
@@ -721,6 +734,17 @@
         return ref.get().then(function (snap) {
           if (snap.exists) {
             onlineProfile = profileFromDoc(fallbackName, snap.data());
+            // Se un salvataggio precedente era fallito, sul dispositivo
+            // c'e' una copia con piu' punti: la riprendiamo e la
+            // rimandiamo al server, cosi' niente va perso.
+            try {
+              const pending = JSON.parse(localStorage.getItem('brace_pending_profile_' + user.uid) || 'null');
+              if (pending && Number(pending.totalPoints) > onlineProfile.totalPoints) {
+                onlineProfile = profileFromDoc(onlineProfile.name, pending);
+                onlineProfile.name = pending.name || onlineProfile.name;
+                return saveOnlineProfile().then(function () { return onlineProfile; });
+              }
+            } catch (e) {}
             return onlineProfile;
           }
           const data = loadAccounts();
@@ -778,7 +802,7 @@
         if (online) {
           // Salva sul server. Se la rete manca, i punti restano
           // in memoria e si risalvano alla prossima partita.
-          saveOnlineProfile();
+          saveOnlineProfile().then(function () { loadLeaderboard(); });
         } else {
           storeAccounts(data);
         }
