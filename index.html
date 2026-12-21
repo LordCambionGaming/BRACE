@@ -120,6 +120,7 @@
       <button class="js-music-btn btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Musica (tasto M)" data-short="1">&#9834;</button>
       <button id="btnFx" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
       <button id="btnPad" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
+      <button id="btnMenu" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Torna al menu principale (Esc)">MENU</button>
       <button id="btnNetToggle" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
         P2P <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
       </button>
@@ -238,7 +239,33 @@
         </button>
         <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
+        <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
       </div>
+    </div>
+  </div>
+
+  <!-- crediti -->
+  <div id="creditsOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4">
+    <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
+      <pre class="text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none">
+  ____  ____      _    ____ _____
+ | __ )|  _ \    / \  / ___| ____|
+ |  _ \| |_) |  / _ \| |   |  _|
+ | |_) |  _ &lt;  / ___ \ |___| |___
+ |____/|_| \_\/_/   \_\____|_____|
+</pre>
+      <div class="flex flex-col gap-4 text-xs text-neutral-300">
+        <div>
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">UN GIOCO DI</div>
+          <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-base mt-1">LORD CAMBION</div>
+        </div>
+        <div>
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">MUSICA E SUONI</div>
+          <div class="text-white font-bold tracking-[0.14em] mt-1">LORD CAMBION</div>
+        </div>
+        <div class="text-neutral-500 tracking-[0.2em] text-[10px] pt-2 border-t border-neutral-800">&copy; 2026 LORD CAMBION</div>
+      </div>
+      <button id="btnCreditsBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
     </div>
   </div>
 
@@ -267,6 +294,7 @@
       <button id="btnRestart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
         RIPROVA
       </button>
+      <button id="btnMenuOver" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">MENU</button>
     </div>
   </div>
 
@@ -1544,6 +1572,51 @@
       });
       document.getElementById('btnStart').addEventListener('click', startGame);
       document.getElementById('btnRestart').addEventListener('click', startGame);
+
+      // Torna al menu principale. Se una partita e' in corso chiede
+      // conferma, cosi' un tocco sbagliato non butta via la run.
+      // Dal game over invece va diretto, la partita e' gia' finita.
+      function backToMenu() {
+        if (state.started && !state.over) {
+          if (!window.confirm('Tornare al menu? La partita in corso si perde.')) return;
+        }
+        state.started = false;
+        state.over = false;
+        gameOverOverlay.classList.add('hidden');
+        gameOverOverlay.classList.remove('flex');
+        const rov = document.getElementById('raceOverlay');
+        rov.classList.add('hidden'); rov.classList.remove('flex');
+        const saved = loadSave();
+        document.getElementById('bestScoreStart').textContent = saved.bestScore;
+        document.getElementById('bestFloorStart').textContent = `-${saved.bestFloor}`;
+        startOverlay.classList.remove('hidden');
+      }
+      document.getElementById('btnMenu').addEventListener('click', backToMenu);
+      document.getElementById('btnMenuOver').addEventListener('click', backToMenu);
+
+      // Crediti: si aprono dal menu principale e INDIETRO ci torna.
+      const creditsOverlay = document.getElementById('creditsOverlay');
+      document.getElementById('btnCredits').addEventListener('click', () => {
+        startOverlay.classList.add('hidden');
+        creditsOverlay.classList.remove('hidden');
+        creditsOverlay.classList.add('flex');
+      });
+      document.getElementById('btnCreditsBack').addEventListener('click', () => {
+        creditsOverlay.classList.add('hidden');
+        creditsOverlay.classList.remove('flex');
+        startOverlay.classList.remove('hidden');
+      });
+
+      // Tasto Esc: dai crediti torna indietro, in partita e nel
+      // game over torna al menu principale.
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (!creditsOverlay.classList.contains('hidden')) {
+          document.getElementById('btnCreditsBack').click();
+        } else if (state.started || state.over) {
+          backToMenu();
+        }
+      });
       document.getElementById('btnPotion').addEventListener('click', usePotion);
       document.getElementById('btnOil').addEventListener('click', useOil);
 
