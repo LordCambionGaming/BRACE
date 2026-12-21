@@ -293,6 +293,26 @@
       </div>
       <button id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">PASSWORD DIMENTICATA?</button>
       <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">ACCEDI CON GOOGLE</button>
+      <button id="btnOldAccount" class="text-[11px] text-neutral-500 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">HAI UN VECCHIO ACCOUNT?</button>
+      <div id="oldAccountBox" class="hidden flex-col gap-2 border border-neutral-800 rounded-xl p-3">
+        <div class="text-[11px] text-neutral-400 leading-relaxed">Vecchio account con nickname e PIN: entra qui, poi colleghi la tua email vera senza perdere punti.</div>
+        <input id="oldAccountName" type="text" maxlength="12" placeholder="NICKNAME VECCHIO ACCOUNT" autocomplete="username"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
+        <input id="oldAccountPin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <button id="btnOldAccountLogin" class="btn-amber w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ENTRA COL VECCHIO ACCOUNT</button>
+      </div>
+      <div id="linkEmailBox" class="hidden flex-col gap-2 border border-[#fde4a6]/50 rounded-xl p-3">
+        <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-xs">COLLEGA LA TUA EMAIL</div>
+        <div class="text-[11px] text-neutral-400 leading-relaxed">Sei dentro col vecchio account. Metti email vera e nuova password: stesso account, stessi punti, poi entri con email e password.</div>
+        <input id="linkEmail" type="email" placeholder="LA TUA EMAIL VERA" autocomplete="email"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <input id="linkNewPassword" type="password" minlength="6" placeholder="NUOVA PASSWORD (ALMENO 6 CARATTERI)" autocomplete="new-password"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <input id="linkPin" type="password" inputmode="numeric" placeholder="PIN ATTUALE PER CONFERMARE" autocomplete="current-password"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
+        <button id="btnLinkEmail" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">COLLEGA EMAIL E PASSWORD</button>
+      </div>
       <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CAMBIA PASSWORD</button>
       <div id="changePasswordBox" class="hidden flex-col gap-2">
         <input id="currentPassword" type="password" placeholder="PASSWORD ATTUALE" autocomplete="current-password"
@@ -518,8 +538,8 @@
 
       // Account online su Firebase con email vera, password e
       // nome utente. Google resta come alternativa. I vecchi
-      // account creati solo col nome non si possono migrare:
-      // vanno rifatti con email o Google.
+      // account nickname e PIN entrano dalla sezione apposita
+      // e poi collegano una email vera, senza perdere punti.
       // Se Firebase non si raggiunge, il gioco resta giocabile
       // e si usa il profilo locale di riserva qui sopra.
       const firebaseConfig = {
@@ -535,6 +555,7 @@
       let onlineUser = null;
       let onlineProfile = null;
       let manualAuth = false; // crea/accedi in corso dal pulsante
+      let legacyLinkPending = false; // vecchio account da collegare a una email vera
       try {
         if (typeof firebase !== 'undefined') {
           firebase.initializeApp(firebaseConfig);
@@ -548,9 +569,32 @@
       // Solo per chi e' ancora loggato con un vecchio account
       // nome@brace.local: la sua password su Firebase aveva un
       // prefisso. Serve a cambio password ed eliminazione.
+      function isLegacyUser(user) {
+        return !!(user && user.email && user.email.endsWith('@brace.local'));
+      }
       function currentPasswordForFirebase(user, password) {
-        return user && user.email && user.email.endsWith('@brace.local')
+        return isLegacyUser(user) || legacyLinkPending
           ? 'brace-' + password : password;
+      }
+      // Email interne possibili del vecchio account. Il nickname
+      // veniva normalizzato, ma con gli spazi puo' essere stato
+      // salvato in piu' modi: li proviamo tutti, in ordine.
+      function legacyEmailCandidates(name) {
+        const clean = (name || '').trim().toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const variants = [
+          clean.replace(/\s+/g, ''),
+          clean.replace(/\s+/g, '_'),
+          clean.replace(/\s+/g, '.'),
+          clean.replace(/\s+/g, '-'),
+          clean.replace(/[^a-z0-9._-]/g, '')
+        ];
+        const seen = {};
+        return variants.filter(function (v) {
+          const ok = /^[a-z0-9][a-z0-9._-]*$/.test(v) && !seen[v];
+          seen[v] = true;
+          return ok;
+        }).map(function (v) { return v + '@brace.local'; });
       }
 
       // Nome da mostrare per chi entra con Google: il nome
@@ -676,12 +720,25 @@
           deleteBox.classList.add('hidden');
           deleteBox.classList.remove('flex');
         }
+        const btnOld = document.getElementById('btnOldAccount');
+        const oldBox = document.getElementById('oldAccountBox');
+        if (btnOld) btnOld.classList.toggle('hidden', !!onlineUser);
+        if (oldBox && onlineUser) {
+          oldBox.classList.add('hidden');
+          oldBox.classList.remove('flex');
+        }
+        const linkBox = document.getElementById('linkEmailBox');
+        if (linkBox) {
+          const showLink = !!(onlineUser && (isLegacyUser(onlineUser) || legacyLinkPending));
+          linkBox.classList.toggle('hidden', !showLink);
+          linkBox.classList.toggle('flex', showLink);
+        }
         const btnChange = document.getElementById('btnChangePassword');
         const googleNote = document.getElementById('googlePasswordNote');
         const changeBox = document.getElementById('changePasswordBox');
         if (btnChange && googleNote && changeBox) {
           const google = isGoogleUser(onlineUser);
-          btnChange.classList.toggle('hidden', !(onlineUser && !google));
+          btnChange.classList.toggle('hidden', !(onlineUser && !google && !isLegacyUser(onlineUser) && !legacyLinkPending));
           googleNote.classList.toggle('hidden', !(onlineUser && google));
           if (!onlineUser || google) {
             changeBox.classList.add('hidden');
@@ -2107,12 +2164,12 @@
         const code = err && err.code ? err.code : '';
         if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questa email. Premi ACCEDI.';
         if (code === 'auth/invalid-email') return 'Email non valida. Controllala e riprova.';
-        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Email o password sbagliate. Se avevi un vecchio account solo col nome, non si puo recuperare: registrati con email o Google.';
-        if (code === 'auth/user-not-found') return 'Nessun account con questa email. Premi CREA ACCOUNT. I vecchi account solo col nome vanno rifatti.';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Email o password sbagliate. Se avevi un vecchio account nickname e PIN, usa HAI UN VECCHIO ACCOUNT qui sotto.';
+        if (code === 'auth/user-not-found') return 'Nessun account con questa email. Premi CREA ACCOUNT, oppure usa HAI UN VECCHIO ACCOUNT se avevi nickname e PIN.';
         if (code === 'auth/too-many-requests') return 'Troppi tentativi. Aspetta un minuto e riprova.';
-        if (code === 'auth/operation-not-allowed') return 'Accesso con Google non attivo: va acceso in Firebase, Authentication, Metodo di accesso, Google.';
-        if (code === 'auth/unauthorized-domain') return 'Questo dominio non e autorizzato per l\'accesso Google: va aggiunto in Firebase, Authentication, Impostazioni, Domini autorizzati.';
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Finestra Google chiusa prima di finire. Riprova quando vuoi.';
+        if (code === 'auth/operation-not-allowed') return 'Google non attivo in Firebase: Authentication, Metodo di accesso, aggiungi Google, attiva e Salva. Poi riprova.';
+        if (code === 'auth/unauthorized-domain') return 'Dominio non autorizzato: aggiungi lordcambiongaming.github.io in Firebase, Authentication, Impostazioni, Domini autorizzati.';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/popup-blocked') return 'La finestra Google si e chiusa subito. Riprova: ora usa il reindirizzamento, senza popup.';
         if (code === 'auth/account-exists-with-different-credential') return 'Esiste gia un account con questa email ma con un altro metodo di accesso.';
         if (code === 'auth/network-request-failed') return 'Rete non raggiungibile. Controlla la connessione e riprova.';
         if (code === 'auth/weak-password') return 'La nuova password e troppo debole: almeno 6 caratteri.';
@@ -2162,33 +2219,130 @@
           .then(function () { accountMsg('Email di recupero inviata a ' + email + '. Controlla anche lo spam.', true); })
           .catch(function (err) { accountMsg(firebaseErrorText(err) || 'Invio non riuscito. Controlla l\'email e riprova.', false); });
       });
-      // Accesso con Google. Prima prova la finestrella popup;
-      // se il browser la blocca, ripiega sul reindirizzamento
-      // alla pagina Google e ritorno. Al primo accesso il
-      // profilo nasce con le statistiche a zero.
+      // Accesso con Google tramite reindirizzamento: niente
+      // popup, che alcuni browser chiudono subito. La pagina va
+      // su Google e poi torna qui, dove getRedirectResult in
+      // fondo raccoglie l'esito. Al primo accesso il profilo
+      // nasce con le statistiche a zero.
       document.getElementById('btnAccountGoogle').addEventListener('click', () => {
         if (!fbAuth) { accountMsg('Accesso online non disponibile. Usa email e password.', false); return; }
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         manualAuth = true;
-        accountMsg('Apro l\'accesso Google...', true);
-        fbAuth.signInWithPopup(provider)
-          .then(function (cred) {
-            const created = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
-            return afterOnlineLogin(cred.user, { name: googleProfileName(cred.user) }, created, false);
+        try { sessionStorage.setItem('braceGoogleRedirect', '1'); } catch (e) {}
+        accountMsg('Ti mando su Google, poi torni qui...', true);
+        fbAuth.signInWithRedirect(provider).catch(function (err) {
+          manualAuth = false;
+          try { sessionStorage.removeItem('braceGoogleRedirect'); } catch (e) {}
+          openAccount();
+          accountMsg(firebaseErrorText(err) || ('Accesso Google non riuscito (' + ((err && err.code) || 'errore') + '). Riprova.'), false);
+        });
+      });
+      // Vecchio account nickname e PIN: entra con la vecchia
+      // email interna e la vecchia password col prefisso, poi
+      // propone subito di collegare una email vera.
+      document.getElementById('btnOldAccount').addEventListener('click', () => {
+        const box = document.getElementById('oldAccountBox');
+        const open = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !open);
+        box.classList.toggle('flex', open);
+        if (open) document.getElementById('oldAccountName').focus();
+      });
+      document.getElementById('btnOldAccountLogin').addEventListener('click', () => {
+        const name = (document.getElementById('oldAccountName').value || '').trim().toUpperCase();
+        const pin = document.getElementById('oldAccountPin').value || '';
+        if (name.length < 2) { accountMsg('Scrivi il nickname del vecchio account.', false); return; }
+        if (!pin) { accountMsg('Scrivi il PIN del vecchio account.', false); return; }
+        if (!fbAuth) { accountMsg('Accesso online non disponibile. Controlla la connessione.', false); return; }
+        const emails = legacyEmailCandidates(name);
+        if (!emails.length) { accountMsg('Nickname non valido. Controllalo e riprova.', false); return; }
+        const btn = document.getElementById('btnOldAccountLogin');
+        btn.disabled = true;
+        manualAuth = true;
+        accountMsg('Cerco il vecchio account...', true);
+        const tryNext = function (i) {
+          if (i >= emails.length) {
+            manualAuth = false;
+            btn.disabled = false;
+            accountMsg('Vecchio account non trovato, oppure PIN sbagliato. Controlla nickname e PIN e riprova.', false);
+            return;
+          }
+          fbAuth.signInWithEmailAndPassword(emails[i], 'brace-' + pin)
+            .then(function (cred) {
+              legacyLinkPending = true;
+              document.getElementById('oldAccountPin').value = '';
+              return afterOnlineLogin(cred.user, { name: name }, false).then(function () {
+                accountMsg('Bentornato, ' + onlineProfile.name + '. Ora collega la tua email vera qui sotto: punti e record restano.', true);
+                document.getElementById('linkEmail').focus();
+              });
+            })
+            .catch(function (err) {
+              const code = err && err.code ? err.code : '';
+              if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+                tryNext(i + 1);
+                return;
+              }
+              manualAuth = false;
+              btn.disabled = false;
+              accountMsg(firebaseErrorText(err) || 'Accesso col vecchio account non riuscito. Riprova.', false);
+            })
+            .then(function () { btn.disabled = false; });
+        };
+        tryNext(0);
+      });
+      // Collegamento email vera sul vecchio account: stessa
+      // uid e stessi punti, cambia solo come si entra.
+      document.getElementById('btnLinkEmail').addEventListener('click', () => {
+        if (!fbAuth || !onlineUser) { accountMsg('Entra prima col vecchio account.', false); return; }
+        if (!isLegacyUser(onlineUser) && !legacyLinkPending) { accountMsg('Questo account ha gia una email vera.', false); return; }
+        const email = (document.getElementById('linkEmail').value || '').trim().toLowerCase();
+        const next = document.getElementById('linkNewPassword').value || '';
+        const pin = document.getElementById('linkPin').value || '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accountMsg('Scrivi una email vera, per esempio nome@mail.it.', false); return; }
+        if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
+        if (!pin) { accountMsg('Scrivi il PIN attuale per confermare.', false); return; }
+        const user = onlineUser;
+        const btn = document.getElementById('btnLinkEmail');
+        btn.disabled = true;
+        accountMsg('Collego la tua email...', true);
+        let emailDone = !isLegacyUser(user);
+        const credential = firebase.auth.EmailAuthProvider.credential(user.email, 'brace-' + pin);
+        user.reauthenticateWithCredential(credential)
+          .then(function () {
+            if (emailDone) return Promise.resolve();
+            return user.updateEmail(email).then(function () { emailDone = true; });
+          })
+          .then(function () { return user.updatePassword(next); })
+          .then(function () {
+            legacyLinkPending = false;
+            document.getElementById('linkEmail').value = '';
+            document.getElementById('linkNewPassword').value = '';
+            document.getElementById('linkPin').value = '';
+            paintAccount();
+            loadLeaderboard();
+            accountMsg('Fatto: ora entri con ' + email + ' e la nuova password. Punti e record sono rimasti.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
-            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-              accountMsg('Popup bloccato: passo al reindirizzamento Google...', true);
-              return fbAuth.signInWithRedirect(provider).catch(function (err2) {
-                manualAuth = false;
-                accountMsg(firebaseErrorText(err2) || 'Accesso Google non riuscito. Riprova.', false);
-              });
+            if (code === 'auth/email-already-in-use') {
+              accountMsg('Questa email e gia usata da un altro account. Usa un\'altra email, oppure accedi con quella e lascia stare il vecchio account.', false);
+              return;
             }
-            manualAuth = false;
-            accountMsg(firebaseErrorText(err) || 'Accesso Google non riuscito. Riprova.', false);
-          });
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+              accountMsg(emailDone
+                ? 'PIN sbagliato. L\'email risulta collegata: riprova col PIN giusto per finire con la nuova password.'
+                : 'PIN sbagliato. Email non collegata, riprova.', false);
+              return;
+            }
+            if (code === 'auth/operation-not-allowed') {
+              accountMsg('Firebase blocca il cambio email diretto: va confermata la nuova email. Controlla la posta di ' + email + ' e poi rientra.', false);
+              return;
+            }
+            accountMsg(firebaseErrorText(err) || (emailDone
+              ? 'Email collegata, ma nuova password non salvata. Riprova da qui col PIN attuale.'
+              : 'Collegamento non riuscito. Riprova.'), false);
+          })
+          .then(function () { btn.disabled = false; });
       });
       // Cambio password per account email e password: chiede la
       // password attuale, si ri-autentica e poi aggiorna.
@@ -2284,6 +2438,7 @@
           .then(function () {
             onlineUser = null;
             onlineProfile = null;
+            legacyLinkPending = false;
             const data = loadAccounts();
             data.current = '';
             if (user.email) delete data.accounts[user.email.toLowerCase()];
@@ -2315,6 +2470,7 @@
         const done = function () {
           onlineUser = null;
           onlineProfile = null;
+          legacyLinkPending = false;
           const data = loadAccounts();
           data.current = '';
           storeAccounts(data);
@@ -2333,9 +2489,25 @@
         // profilo lo carica comunque onAuthStateChanged sotto;
         // qui ci interessa mostrare gli errori, per esempio
         // provider non attivo o dominio non autorizzato.
-        fbAuth.getRedirectResult().catch(function (err) {
+        fbAuth.getRedirectResult().then(function (cred) {
+          let pending = false;
+          try { pending = sessionStorage.getItem('braceGoogleRedirect') === '1'; sessionStorage.removeItem('braceGoogleRedirect'); } catch (e) {}
+          if (cred && cred.user) {
+            manualAuth = true;
+            openAccount();
+            const created = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
+            return afterOnlineLogin(cred.user, { name: googleProfileName(cred.user) }, created, false);
+          }
+          if (pending) {
+            manualAuth = false;
+            openAccount();
+            accountMsg('Google non ha completato l\'accesso. Controlla in Firebase che il provider Google sia salvato e che lordcambiongaming.github.io sia nei Domini autorizzati, poi riprova.', false);
+          }
+        }).catch(function (err) {
           manualAuth = false;
-          accountMsg(firebaseErrorText(err) || 'Accesso Google non riuscito. Riprova.', false);
+          try { sessionStorage.removeItem('braceGoogleRedirect'); } catch (e) {}
+          openAccount();
+          accountMsg(firebaseErrorText(err) || ('Accesso Google non riuscito (' + ((err && err.code) || 'errore') + '). Riprova.'), false);
         });
         fbAuth.onAuthStateChanged(function (user) {
           if (user && !onlineUser && !manualAuth) {
@@ -2354,6 +2526,7 @@
           } else if (!user && onlineUser) {
             onlineUser = null;
             onlineProfile = null;
+            legacyLinkPending = false;
             paintAccount();
           }
         });
