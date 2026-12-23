@@ -410,6 +410,7 @@
         <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
         <button id="btnAccount" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT</button>
         <button id="btnLeaderboard" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CLASSIFICA</button>
+        <button id="btnShop" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COSMETICI</button>
         <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
         <button id="btnFullscreen" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SCHERMO INTERO</button>
       </div>
@@ -487,6 +488,19 @@
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">CLASSIFICA</div>
       <div id="leaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Caricamento classifica...</div>
       <button id="btnLeaderboardBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+    </div>
+  </div>
+
+  <!-- shop cosmetici: si paga con le monete del dungeon
+       accumulate sull'account, prezzi da farmare giocando -->
+  <div id="shopOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
+    <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">COSMETICI</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Le monete del dungeon si accumulano sull'account a fine partita. Ogni skin cambia simbolo, colore della luce e scia di polvere. In co-op l'altro giocatore vede la tua skin.</div>
+      <div id="shopCoins" class="text-sm text-yellow-300 font-extrabold tracking-[0.14em]">MONETE: 0</div>
+      <div id="shopList" class="flex flex-col gap-2 text-left"></div>
+      <div id="shopMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
+      <button id="btnShopBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
     </div>
   </div>
 
@@ -641,7 +655,7 @@
         remote: null, // { tag, x, y, floor, hp, oil }
         myReady: false, // ho premuto PRONTO in lobby
         otherReady: false, // l'altro ha premuto PRONTO
-        otherTag: '',
+        otherTag: '', otherSkin: 'base',
         lobbyStarted: false, // partita gia' partita dalla lobby
         lastSync: 0,
         // Co-op tempo reale lento: l'host e' l'unico cervello.
@@ -849,7 +863,10 @@
         d = d || {};
         return { name: d.name || name, totalPoints: d.totalPoints || 0,
                  bestScore: d.bestScore || 0, bestGold: d.bestGold || 0,
-                 bestFloor: d.bestFloor || 1, games: d.games || 0, wins: d.wins || 0 };
+                 bestFloor: d.bestFloor || 1, games: d.games || 0, wins: d.wins || 0,
+                 coins: Math.max(0, Math.floor(Number(d.coins) || 0)),
+                 ownedSkins: Array.isArray(d.ownedSkins) ? d.ownedSkins.filter(x => typeof x === 'string') : [],
+                 equippedSkin: typeof d.equippedSkin === 'string' ? d.equippedSkin : 'base' };
       }
 
       // Scrive il profilo online su Firestore, documento con il
@@ -861,6 +878,9 @@
           bestScore: onlineProfile.bestScore, bestGold: onlineProfile.bestGold,
           bestFloor: onlineProfile.bestFloor, games: onlineProfile.games,
           wins: onlineProfile.wins,
+          coins: Math.max(0, Math.floor(onlineProfile.coins || 0)),
+          ownedSkins: Array.isArray(onlineProfile.ownedSkins) ? onlineProfile.ownedSkins : [],
+          equippedSkin: onlineProfile.equippedSkin || 'base',
           updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         const pendingKey = 'brace_pending_profile_' + onlineUser.uid;
         return fbDb.collection('players').doc(onlineUser.uid).set(d, { merge: true })
@@ -894,7 +914,9 @@
             // rimandiamo al server, cosi' niente va perso.
             try {
               const pending = JSON.parse(localStorage.getItem('brace_pending_profile_' + user.uid) || 'null');
-              if (pending && Number(pending.totalPoints) > onlineProfile.totalPoints) {
+              if (pending && (Number(pending.totalPoints) > onlineProfile.totalPoints ||
+                  Number(pending.coins) > (onlineProfile.coins || 0) ||
+                  (Array.isArray(pending.ownedSkins) && pending.ownedSkins.length > (onlineProfile.ownedSkins || []).length))) {
                 onlineProfile = profileFromDoc(onlineProfile.name, pending);
                 onlineProfile.name = pending.name || onlineProfile.name;
                 return saveOnlineProfile().then(function () { return onlineProfile; });
@@ -928,7 +950,8 @@
 
       function blankProfile(name, hash) {
         return { name: name, passwordHash: hash, totalPoints: 0, bestScore: 0,
-                 bestGold: 0, bestFloor: 1, games: 0, wins: 0 };
+                 bestGold: 0, bestFloor: 1, games: 0, wins: 0,
+                 coins: 0, ownedSkins: [], equippedSkin: 'base' };
       }
 
       // A fine partita aggiorna il profilo attivo. Il flag counted
@@ -948,7 +971,13 @@
           acc.totalPoints += state.score;
           acc.bestScore = Math.max(acc.bestScore, state.score);
           acc.bestFloor = Math.max(acc.bestFloor, state.floor);
-          if (state.player) acc.bestGold = Math.max(acc.bestGold, state.player.gold);
+          if (state.player) {
+            acc.bestGold = Math.max(acc.bestGold, state.player.gold);
+            // Monete del dungeon: l'oro della partita si
+            // accumula sull'account per lo shop cosmetici.
+            // In co-op ognuno accumula il proprio oro personale.
+            acc.coins = Math.max(0, Math.floor(acc.coins || 0)) + Math.max(0, Math.floor(state.player.gold || 0));
+          }
         }
         if (wonRace && !raceCounted) {
           raceCounted = true;
@@ -1023,7 +1052,8 @@
           line.querySelectorAll('strong')[1].textContent = acc.totalPoints;
           stats.textContent = acc.name + ' \u00b7 ' + acc.totalPoints + ' punti totali \u00b7 record ' +
             acc.bestScore + ' \u00b7 oro max ' + acc.bestGold + ' \u00b7 piano -' + acc.bestFloor +
-            ' \u00b7 partite ' + acc.games + ' \u00b7 gare vinte ' + acc.wins;
+            ' \u00b7 partite ' + acc.games + ' \u00b7 gare vinte ' + acc.wins +
+            ' \u00b7 monete ' + Math.floor(acc.coins || 0);
           document.getElementById('bestScoreStart').textContent = acc.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + acc.bestFloor;
           document.getElementById('hudRecord').textContent = acc.bestScore;
@@ -1244,8 +1274,9 @@
       // del tutto i prossimi 3 danni nemici e si consuma a
       // ogni colpo subito, poi finisce.
       // Personali: in co-op li applica solo l'host e viaggiano
-      // dentro lo snapshot, come HP e olio. Il giocatore @ si
-      // tinge del colore del power-up attivo.
+      // dentro lo snapshot, come HP e olio. Il power-up attivo
+      // si vede dagli aloni a cerchi attorno al personaggio,
+      // il simbolo non cambia colore.
       const POWERUPS = {
         power_furia: { key: 'furia', char: 'R', name: 'RAGE', color: '#f87171', dur: 20, desc: 'danno x2' },
         power_scudo: { key: 'scudo', char: 'S', name: 'SHIELD', color: '#7dd3fc', charges: 3, desc: 'blocca i prossimi 3 danni nemici' },
@@ -1305,6 +1336,113 @@
           if (pw[def.key] === 0) ended.push(def);
         }
         return ended;
+      }
+
+      // ===== Cosmetici: simbolo, luce colorata, scia polvere =====
+      // Prezzi da farmare: base 3000, rara 10000, leggendaria
+      // 20000 monete. La luce colorata e' come quella dell'olio
+      // ma tinta del colore della skin; camminando restano
+      // pixel piccolini di polvere che si muovono random dietro.
+      // Il colore del personaggio NON cambia coi power-up:
+      // quelli si vedono dagli aloni a cerchi attorno.
+      const SKINS = [
+        { id: 'base',     char: '@', name: 'BASE',     price: 0,     light: null,      dust: null },
+        { id: 'veleno',   char: '&', name: 'VELENO',   price: 3000,  light: '#4ade80', dust: '#4ade80' },
+        { id: 'viola',    char: '\u00b1', name: 'VIOLA', price: 3000,  light: '#c084fc', dust: '#c084fc' },
+        { id: 'oro',      char: '\u2605', name: 'ORO',   price: 10000, light: '#fbbf24', dust: '#fbbf24' },
+        { id: 'sangue',   char: '\u2020', name: 'SANGUE', price: 10000, light: '#ef4444', dust: '#ef4444' },
+        { id: 'ghiaccio', char: '\u00d8', name: 'GHIACCIO', price: 20000, light: '#67e8f9', dust: '#a5f3fc' }
+      ];
+      function skinById(id) {
+        return SKINS.find(k => k.id === id) || SKINS[0];
+      }
+      // Skin equipaggiata dal profilo attivo (online o locale).
+      // Senza account: base. Se la skin non e' tra quelle
+      // possedute (dati vecchi o manomessi) torna base.
+      function mySkin() {
+        const acc = currentAccount();
+        if (!acc) return SKINS[0];
+        const owned = Array.isArray(acc.ownedSkins) ? acc.ownedSkins : [];
+        if (acc.equippedSkin && acc.equippedSkin !== 'base' &&
+            owned.indexOf(acc.equippedSkin) === -1) return SKINS[0];
+        return skinById(acc.equippedSkin);
+      }
+      // Aloni power-up: cerchi pulsanti attorno al personaggio,
+      // uno per power-up attivo (Rage rosso, Shield blu, Freeze
+      // ghiaccio). Il simbolo resta del suo colore.
+      function drawPowerHalos(px, py, pl) {
+        if (!pl) return;
+        const actives = Object.values(POWERUPS).filter(d => powerLeft(pl, d.key) > 0);
+        actives.forEach((d, i) => {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 6 + i * 1.7);
+          const r = Math.min(cellW, cellH) * (0.52 + i * 0.22 + pulse * 0.10);
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.strokeStyle = d.color;
+          ctx.globalAlpha = 0.45 + pulse * 0.45;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, r * 0.72, 0, Math.PI * 2);
+          ctx.globalAlpha = 0.20 + pulse * 0.25;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+      }
+      // Luce colorata della skin: alone morbido attorno, come
+      // la luce dell'olio ma tinta. Disegnata sopra le caselle
+      // e sotto i personaggi.
+      function drawSkinLight(px, py, skin) {
+        if (!skin || !skin.light) return;
+        const r = Math.min(cellW, cellH) * 3.4;
+        const grad = ctx.createRadialGradient(px, py, 0, px, py, r);
+        grad.addColorStop(0, skin.light + '55');
+        grad.addColorStop(0.55, skin.light + '22');
+        grad.addColorStop(1, skin.light + '00');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Scia di polvere: pixel piccolini random che nascono
+      // dietro chi cammina, si muovono piano e svaniscono.
+      let dustParticles = [];
+      const dustTrack = {};
+      function spawnDust(key, mx, my, skin) {
+        if (!skin || !skin.dust) { dustTrack[key] = { x: mx, y: my }; return; }
+        const prev = dustTrack[key];
+        dustTrack[key] = { x: mx, y: my };
+        if (!prev || (prev.x === mx && prev.y === my)) return;
+        if (Math.abs(mx - prev.x) > 2 || Math.abs(my - prev.y) > 2) return;
+        const dx = mx - prev.x, dy = my - prev.y;
+        for (let i = 0; i < 7; i++) {
+          dustParticles.push({
+            x: prev.x + (Math.random() - 0.5) * 0.8,
+            y: prev.y + (Math.random() - 0.5) * 0.8,
+            vx: -dx * (0.25 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.7,
+            vy: -dy * (0.25 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.7,
+            life: 0.7 + Math.random() * 0.8, maxLife: 1.5,
+            size: 1 + Math.random() * 2.2, color: skin.dust
+          });
+        }
+        if (dustParticles.length > 260) dustParticles.splice(0, dustParticles.length - 260);
+      }
+      function drawDust(dt) {
+        if (!dustParticles.length) return;
+        dustParticles = dustParticles.filter(pt => {
+          pt.life -= dt;
+          if (pt.life <= 0) return false;
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          pt.vx += (Math.random() - 0.5) * 0.9 * dt;
+          pt.vy += (Math.random() - 0.5) * 0.9 * dt;
+          if (!onScreen(pt.x, pt.y)) return true;
+          ctx.globalAlpha = Math.max(0, Math.min(0.9, pt.life / pt.maxLife));
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(screenX(pt.x) - pt.size / 2, screenY(pt.y) - pt.size / 2, pt.size, pt.size);
+          ctx.globalAlpha = 1;
+          return true;
+        });
       }
 
       function updateHUD() {
@@ -1737,7 +1875,8 @@
         net.remote = {
           tag: net.otherTag || 'P2', x: net.ally.x, y: net.ally.y,
           floor: state.floor, hp: net.ally.hp, oil: net.ally.oil,
-          score: state.score, dead: net.ally.hp <= 0, started: true
+          score: state.score, dead: net.ally.hp <= 0, started: true,
+          skin: net.otherSkin || 'base', power: net.ally.power
         };
       }
 
@@ -1763,7 +1902,7 @@
         sendNet({
           type: 'coop_snapshot', seq: net.snapSeq,
           floor: state.floor, score: state.score, over: state.over,
-          hostTag: myTag(), clientTag: net.otherTag || 'P2',
+          hostTag: myTag(), clientTag: net.otherTag || 'P2', hostSkin: mySkin().id,
           host: state.player, client: net.ally,
           enemies: state.enemies, items: state.items, braziers: state.braziers,
           events: net.coopEvents
@@ -1789,7 +1928,8 @@
         net.remote = {
           tag: data.hostTag || 'HOST', x: host.x, y: host.y,
           floor: state.floor, hp: host.hp, oil: host.oil,
-          score: state.score, dead: host.hp <= 0, started: true
+          score: state.score, dead: host.hp <= 0, started: true,
+          skin: data.hostSkin || 'base', power: host.power
         };
         (data.events || []).forEach(function (ev) {
           log(ev.msg, ev.color);
@@ -2248,7 +2388,8 @@
           tag: (document.getElementById('inputTag').value || loadSave().tag || 'P2').toUpperCase(),
           x: p.x, y: p.y, floor: state.floor, seed: state.seed,
           hp: p.hp, oil: p.oil,
-          score: state.score, dead: p.hp <= 0, started: state.started
+          score: state.score, dead: p.hp <= 0, started: state.started,
+          skin: mySkin().id, power: p.power
         });
       }
 
@@ -2634,6 +2775,7 @@
           // L'altro ci dice chi e' e se e' pronto. Quando siamo
           // pronti tutti e due, l'host fa partire la partita.
           net.otherTag = data.tag || net.otherTag;
+          if (data.skin) net.otherSkin = data.skin;
           net.otherReady = !!data.ready;
           if (net.role === 'client' && data.mode !== undefined) { net.mode = data.mode; net.goal = data.goal; }
           paintLobby();
@@ -2810,7 +2952,7 @@
               sendNet({ type: 'run', goal: net.goal, mode: net.mode, seed: net.runSeed });
             }
             // Ci presentiamo: nome e se siamo gia' pronti.
-            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal });
+            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal, skin: mySkin().id });
             paintLobby();
             syncPlayerNet();
           } else if (data.type === '_left') {
@@ -3001,17 +3143,31 @@
           }
         }
 
-        // Alleato P2
+        // Alleato P2 con la sua skin: simbolo, luce colorata,
+        // scia di polvere e aloni dei suoi power-up. Senza skin
+        // resta & azzurro come prima.
+        const remoteSkin = skinById(net.remote && net.remote.skin);
         if (net.remote && net.remote.floor === state.floor && (net.mode === 'coop' || (state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]))) {
-          ctx.fillStyle = '#67e8f9';
-          if (onScreen(net.remote.x, net.remote.y)) ctx.fillText('&', screenX(net.remote.x), screenY(net.remote.y));
+          if (onScreen(net.remote.x, net.remote.y)) {
+            const rx = screenX(net.remote.x), ry = screenY(net.remote.y);
+            spawnDust('remote', net.remote.x, net.remote.y, remoteSkin);
+            drawSkinLight(rx, ry, remoteSkin);
+            drawPowerHalos(rx, ry, net.remote);
+            ctx.fillStyle = remoteSkin.id === 'base' ? '#67e8f9' : '#ffffff';
+            ctx.fillText(remoteSkin.id === 'base' ? '&' : remoteSkin.char, rx, ry);
+          }
         }
 
-        // Giocatore (tinto dal power-up attivo piu' forte)
-        ctx.fillStyle = powerLeft(state.player, 'furia') > 0 ? '#f87171'
-          : (powerLeft(state.player, 'scudo') > 0 ? '#7dd3fc'
-          : (powerLeft(state.player, 'gelo') > 0 ? '#a5f3fc' : '#ffffff'));
-        ctx.fillText('@', screenX(state.player.x), screenY(state.player.y));
+        // Giocatore con la sua skin. I power-up si vedono dagli
+        // aloni a cerchi, il simbolo non cambia colore.
+        const skin = mySkin();
+        const px2 = screenX(state.player.x), py2 = screenY(state.player.y);
+        spawnDust('me', state.player.x, state.player.y, skin);
+        drawSkinLight(px2, py2, skin);
+        drawDust(dt);
+        drawPowerHalos(px2, py2, state.player);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(skin.char, px2, py2);
 
         // Neve
         for (const s of (opts.fx ? state.snow : [])) {
@@ -3091,6 +3247,8 @@
         state.score = 0;
         state.logs = [];
         state.player = resetPlayer();
+        dustParticles = [];
+        for (const k in dustTrack) delete dustTrack[k];
 
         race.done = false;
         const rov = document.getElementById('raceOverlay');
@@ -3738,6 +3896,99 @@
         startOverlay.classList.remove('hidden');
       });
 
+      // Shop cosmetici: monete accumulate sull'account.
+      // Online salva su Firebase, locale sul dispositivo.
+      // Senza account niente acquisti: le monete stanno
+      // sull'account, quindi serve accedere prima.
+      const shopOverlay = document.getElementById('shopOverlay');
+      function shopMsg(text, ok) {
+        const el = document.getElementById('shopMsg');
+        el.textContent = text;
+        el.style.color = ok ? '#6ee7b7' : '#fda4af';
+      }
+      function persistProfile(acc) {
+        if (onlineUser && onlineProfile) return saveOnlineProfile();
+        const data = loadAccounts();
+        if (data.current && acc) {
+          data.accounts[data.current] = acc;
+          storeAccounts(data);
+          return Promise.resolve(true);
+        }
+        return Promise.resolve(false);
+      }
+      function paintShop() {
+        const acc = currentAccount();
+        const coins = acc ? Math.floor(acc.coins || 0) : 0;
+        document.getElementById('shopCoins').textContent = 'MONETE: ' + coins;
+        const list = document.getElementById('shopList');
+        list.textContent = '';
+        SKINS.forEach(skin => {
+          const owned = skin.price === 0 || (acc && Array.isArray(acc.ownedSkins) && acc.ownedSkins.indexOf(skin.id) !== -1);
+          const equipped = mySkin().id === skin.id;
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-3 border border-neutral-800 rounded-xl px-3 py-2.5';
+          const sym = document.createElement('span');
+          sym.textContent = skin.char;
+          sym.className = 'text-xl font-extrabold w-8 text-center';
+          sym.style.color = skin.light || '#ffffff';
+          if (skin.light) sym.style.textShadow = '0 0 10px ' + skin.light;
+          const mid = document.createElement('div');
+          mid.className = 'flex-1';
+          const nm = document.createElement('div');
+          nm.textContent = skin.name;
+          nm.className = 'text-white font-extrabold text-xs tracking-[0.16em]';
+          const sub = document.createElement('div');
+          sub.textContent = skin.price === 0 ? 'base, luce olio normale'
+            : 'luce e polvere ' + skin.name.toLowerCase() + ' \u00b7 ' + skin.price + ' monete';
+          sub.className = 'text-[11px] text-neutral-400';
+          mid.appendChild(nm); mid.appendChild(sub);
+          const btn = document.createElement('button');
+          btn.className = 'btn-amber px-3 py-2 rounded-lg font-extrabold text-[11px] tracking-[0.12em] cursor-pointer';
+          btn.textContent = equipped ? 'IN USO' : (owned ? 'USA' : 'COMPRA');
+          btn.disabled = equipped;
+          if (equipped) btn.style.opacity = '0.55';
+          btn.addEventListener('click', () => buyOrEquipSkin(skin));
+          row.appendChild(sym); row.appendChild(mid); row.appendChild(btn);
+          list.appendChild(row);
+        });
+        if (!acc) shopMsg('Accedi a un account per accumulare monete e comprare skin.', false);
+      }
+      function buyOrEquipSkin(skin) {
+        const acc = currentAccount();
+        if (!acc) { shopMsg('Prima accedi a un account: monete e skin stanno li.', false); return; }
+        if (!Array.isArray(acc.ownedSkins)) acc.ownedSkins = [];
+        const owned = skin.price === 0 || acc.ownedSkins.indexOf(skin.id) !== -1;
+        if (!owned) {
+          const coins = Math.floor(acc.coins || 0);
+          if (coins < skin.price) {
+            shopMsg('Monete insufficienti: hai ' + coins + ', servono ' + skin.price + '. Gioca e farma nel dungeon.', false);
+            return;
+          }
+          acc.coins = coins - skin.price;
+          acc.ownedSkins.push(skin.id);
+        }
+        acc.equippedSkin = skin.id;
+        paintShop();
+        paintAccount();
+        persistProfile(acc).then(function (ok) {
+          shopMsg(ok ? (owned ? 'Skin equipaggiata: ' + skin.name + '.' : 'Comprata ed equipaggiata: ' + skin.name + '.')
+                     : 'Salvataggio online non riuscito: resta sul dispositivo, riprovo al prossimo accesso. Controlla le regole Firestore per coins, ownedSkins, equippedSkin.', !!ok);
+          paintShop();
+        });
+      }
+      document.getElementById('btnShop').addEventListener('click', () => {
+        startOverlay.classList.add('hidden');
+        shopOverlay.classList.remove('hidden');
+        shopOverlay.classList.add('flex');
+        shopMsg('', true);
+        paintShop();
+      });
+      document.getElementById('btnShopBack').addEventListener('click', () => {
+        shopOverlay.classList.add('hidden');
+        shopOverlay.classList.remove('flex');
+        startOverlay.classList.remove('hidden');
+      });
+
       // Crediti: si aprono dal menu principale e INDIETRO ci torna.
       const creditsOverlay = document.getElementById('creditsOverlay');
       document.getElementById('btnCredits').addEventListener('click', () => {
@@ -3768,6 +4019,8 @@
           closeAccount();
         } else if (!leaderboardOverlay.classList.contains('hidden')) {
           document.getElementById('btnLeaderboardBack').click();
+        } else if (!shopOverlay.classList.contains('hidden')) {
+          document.getElementById('btnShopBack').click();
         } else if (!creditsOverlay.classList.contains('hidden')) {
           document.getElementById('btnCreditsBack').click();
         } else if (paused) {
@@ -3804,7 +4057,7 @@
       // la partita parte insieme, senza altri clic.
       document.getElementById('btnReady').addEventListener('click', () => {
         net.myReady = !net.myReady;
-        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal });
+        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal, skin: mySkin().id });
         paintLobby();
         checkLobbyStart();
       });
@@ -3993,7 +4246,7 @@
         '<p>I nemici sono ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo e ' + C('#a5b4fc', '~') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
         '<p>Uccidendoli ottieni XP: a ogni livello hai +15 HP e +2 attacco. Possono lasciare pozioni, olio o oro.</p>' +
         '<p>&bull; ' + C('#f87171', 'h') + ' vita (pozione), ' + C('#fcd34d', 'o') + ' oil: raccoglili passandoci sopra.<br>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' +
-        '<p>' + C('#fff', 'Power-up rari') + ' (si attivano raccogliendoli, indicatore in alto, diventi del loro colore): ' + C('#f87171', 'R') + ' RAGE danno x2 per 20 turni, ' + C('#7dd3fc', 'S') + ' SHIELD blocca del tutto i prossimi 3 danni nemici (una carica a colpo, niente timer), ' + C('#a5f3fc', 'F') + ' FREEZE nemici fermi per 20 turni (il boss &egrave; immune). In co-op Rage e Freeze durano 20 secondi. In co-op ogni risorsa raccolta (pozione, olio, oro, power-up) va a entrambi, ma l\'inventario e\' personale: usarla la scala solo a chi la usa.</p>' },
+        '<p>' + C('#fff', 'Power-up rari') + ' (si attivano raccogliendoli, indicatore in alto, aloni a cerchi attorno a te: rosso Rage, blu Shield, ghiaccio Freeze): ' + C('#f87171', 'R') + ' RAGE danno x2 per 20 turni, ' + C('#7dd3fc', 'S') + ' SHIELD blocca del tutto i prossimi 3 danni nemici (una carica a colpo, niente timer), ' + C('#a5f3fc', 'F') + ' FREEZE nemici fermi per 20 turni (il boss &egrave; immune). In co-op Rage e Freeze durano 20 secondi. In co-op ogni risorsa raccolta (pozione, olio, oro, power-up) va a entrambi, ma l\'inventario e\' personale: usarla la scala solo a chi la usa.</p>' },
       { t: 'BOSS ED ECHI', h:
         '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#38bdf8', '音') + ' Eco Sovrano, ' + C('#e879f9', '氷') + ' Cuore di Gelo' + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
         '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
