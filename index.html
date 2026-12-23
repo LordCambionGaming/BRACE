@@ -588,7 +588,6 @@
 
       const BOSSES = [
         { char: '炎', name: 'Divoratore di Braci', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
-        { char: '音', name: 'Eco Sovrano',         baseHp: 140, atkMin: 7, atkMax: 11, xp: 200, color: '#38bdf8', pattern: 'lineDash' },
         { char: '氷', name: 'Cuore di Gelo',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
       ];
 
@@ -1424,6 +1423,23 @@
       function mySkin() { return myCosmetic(COSMETIC_CATEGORIES[0]); }
       function myTrail() { return myCosmetic(COSMETIC_CATEGORIES[1]); }
       function myLight() { return myCosmetic(COSMETIC_CATEGORIES[2]); }
+      // Colore del player in multigiocatore: determinato dal
+      // ruolo e uguale su tutti e due gli schermi. Host (P1)
+      // crema, ospite (P2) azzurro. Il simbolo e' sempre
+      // quello scelto con la skin, per tutti: niente & forzata
+      // per l'alleato. Se tutti e due scelgono lo stesso
+      // simbolo, li distingue il colore. In singolo il
+      // personaggio resta bianco come prima.
+      const PLAYER_COLORS = { host: '#fde4a6', client: '#67e8f9' };
+      function playerColor(role) {
+        return role === 'client' ? PLAYER_COLORS.client : PLAYER_COLORS.host;
+      }
+      function myPlayerColor() {
+        return net.paired ? playerColor(net.role) : '#ffffff';
+      }
+      function remotePlayerColor() {
+        return playerColor(net.role === 'client' ? 'host' : 'client');
+      }
       // Aloni power-up: cerchi pulsanti attorno al personaggio,
       // uno per power-up attivo (Rage rosso, Shield blu, Freeze
       // ghiaccio). Il simbolo resta del suo colore.
@@ -1526,6 +1542,10 @@
         const badge = document.getElementById('p2Badge');
         if (net.remote && net.remote.floor === state.floor) {
           badge.classList.add('p2-on');
+          // L'altro e' P1 crema se sono l'ospite, P2 azzurro
+          // se sono l'host: etichetta e colore seguono il ruolo.
+          badge.childNodes[0].textContent = net.role === 'client' ? 'P1 ' : 'P2 ';
+          badge.style.color = remotePlayerColor();
           document.getElementById('hudP2Hp').textContent = Math.max(0, Math.round(net.remote.hp));
         } else {
           badge.classList.remove('p2-on');
@@ -1612,15 +1632,6 @@
               if (dx === 0 && dy === 0) continue;
               tiles.push({ x: boss.x + dx, y: boss.y + dy });
             }
-          }
-        } else if (boss.pattern === 'lineDash') {
-          let dx = Math.sign(player.x - boss.x);
-          let dy = Math.sign(player.y - boss.y);
-          if (Math.abs(player.x - boss.x) >= Math.abs(player.y - boss.y)) dy = 0;
-          else dx = 0;
-          if (dx === 0 && dy === 0) dx = 1;
-          for (let i = 1; i <= 4; i++) {
-            tiles.push({ x: boss.x + dx * i, y: boss.y + dy * i });
           }
         } else if (boss.pattern === 'frostCross') {
           const dirs = boss.enraged
@@ -2271,7 +2282,7 @@
         row.className = 'flex justify-between gap-3';
         const left = document.createElement('span');
         left.textContent = 'SQUADRA';
-        left.style.color = '#67e8f9';
+        left.style.color = '#fde4a6';
         const right = document.createElement('strong');
         right.className = 'text-white';
         right.textContent = '-' + state.floor + ' \u00b7 ' + teamScore + ' pt';
@@ -2377,7 +2388,7 @@
           row.className = 'flex justify-between gap-3';
           const left = document.createElement('span');
           left.textContent = (res.winner === it[2] ? '\u2605 ' : '') + it[1];
-          left.style.color = it[1] === 'TU' ? '#fde4a6' : '#67e8f9';
+          left.style.color = playerColor(it[2]);
           const right = document.createElement('strong');
           right.className = 'text-white';
           right.textContent = `-${it[0].floor} \u00b7 ${it[0].score} pt`;
@@ -2402,10 +2413,10 @@
             if (bold) sp.style.fontWeight = '700';
             bar.appendChild(sp);
           };
-          addC('CO-OP', '#67e8f9', true);
+          addC('CO-OP', '#fde4a6', true);
           addC('squadra -' + state.floor + ' \u00b7 ' + state.score + ' pt', '#fde4a6', true);
           const rc = net.remote;
-          if (rc && rc.started) addC(String(rc.tag || 'P2').slice(0, 12) + ' HP ' + Math.max(0, Math.round(rc.hp || 0)), '#67e8f9');
+          if (rc && rc.started) addC(String(rc.tag || 'P2').slice(0, 12) + ' HP ' + Math.max(0, Math.round(rc.hp || 0)), remotePlayerColor());
           else addC("(l'alleato non \u00e8 ancora partito)", '#737373');
           return;
         }
@@ -2422,7 +2433,7 @@
         if (r && r.started) rows.push({ name: String(r.tag || 'P2').slice(0, 12), floor: r.floor || 1, score: r.score || 0, dead: !!r.dead });
         rows.sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score) || (b.me ? 1 : -1));
         rows.forEach((row, i) => {
-          add(`${i + 1}\u00b0 ${row.name} -${row.floor} \u00b7 ${row.score} pt${row.dead ? ' \u2020' : ''}`, row.me ? '#fde4a6' : '#67e8f9', i === 0);
+          add(`${i + 1}\u00b0 ${row.name} -${row.floor} \u00b7 ${row.score} pt${row.dead ? ' \u2020' : ''}`, row.me ? myPlayerColor() : remotePlayerColor(), i === 0);
         });
         if (!(r && r.started)) add('(l\'altro non \u00e8 ancora partito)', '#737373');
       }
@@ -2649,19 +2660,6 @@
           boss.cooldown = 1;
           SFX.boss();
           log(`${boss.name} entra in FURIA!`, '#ef4444');
-          if (boss.pattern === 'lineDash') {
-            // Eco Sovrano evoca 2 Ombre
-            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
-            let spawned = 0;
-            for (const [dx, dy] of dirs) {
-              if (spawned >= 2) break;
-              const sx = boss.x + dx, sy = boss.y + dy;
-              if (state.map[sy] && state.map[sy][sx] === FLOOR && !isOccupied(sx, sy)) {
-                state.enemies.push(createEnemyInstance(ENEMIES[0], sx, sy, state.floor, Math.random));
-                spawned++;
-              }
-            }
-          }
         }
 
         // 3. Carica attacco speciale se vicino
@@ -2874,13 +2872,19 @@
         if (lm) lm.textContent = net.mode === 'coop'
           ? 'CO-OP: insieme, loot e nemici condivisi'
           : 'GARA' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'primo al piano -' + net.goal) : '');
-        const roleName = net.role === 'host' ? 'HOST' : 'OSPITE';
-        document.getElementById('lobbyMe').textContent = `TU (${roleName})`;
+        const roleName = net.role === 'host' ? 'HOST P1' : 'OSPITE P2';
+        const lobbyMe = document.getElementById('lobbyMe');
+        lobbyMe.textContent = mySkin().char + ' TU (' + roleName + ')';
+        lobbyMe.style.color = playerColor(net.role);
         const meR = document.getElementById('lobbyMeReady');
         meR.textContent = net.myReady ? 'PRONTO ✓' : 'non pronto';
         meR.className = net.myReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
-        document.getElementById('lobbyOther').textContent =
-          net.paired ? (net.otherTag || 'ALTRO GIOCATORE') : 'ALTRO GIOCATORE';
+        const lobbyOther = document.getElementById('lobbyOther');
+        lobbyOther.textContent = net.paired
+          ? skinById(net.otherSkin).char + ' ' + (net.otherTag || 'ALTRO GIOCATORE') +
+            (net.role === 'client' ? ' (HOST P1)' : ' (OSPITE P2)')
+          : 'ALTRO GIOCATORE';
+        lobbyOther.style.color = remotePlayerColor();
         const otR = document.getElementById('lobbyOtherReady');
         if (!net.paired) {
           otR.textContent = 'in attesa...';
@@ -3117,6 +3121,19 @@
         updateCamera();
         const hw = cellW / 2, hh = cellH / 2;
         const activeBoss = getActiveBoss();
+        // Priorita' disegno: pavimento sotto tutto, poi oggetti,
+        // nemici, altro giocatore e infine il personaggio. Prima
+        // di disegnare qualcosa su una casella la puliamo, cosi'
+        // il ':' del pavimento non si vede attraverso il simbolo:
+        // su quella casella si vede solo personaggio/pozione/nemico.
+        // Se la casella e' telegrafata dal boss resta lo sfondo
+        // rosso scuro di avviso sotto il simbolo.
+        const clearCell = (x, y) => {
+          const danger = activeBoss && activeBoss.telegraph &&
+            activeBoss.telegraph.some(t => t.x === x && t.y === y);
+          ctx.fillStyle = danger ? '#3a0d0d' : '#050507';
+          ctx.fillRect((x - camX) * cellW, (y - camY) * cellH, cellW, cellH);
+        };
 
         for (let y = camY; y < camY + viewRows; y++) {
           for (let x = camX; x < camX + viewCols; x++) {
@@ -3158,70 +3175,22 @@
         for (const g of state.ghosts) {
           if (!state.explored[g.y] || !state.explored[g.y][g.x]) continue;
           const alpha = 0.35 + 0.35 * Math.sin(time * 4 + g.x);
-          ctx.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(2)})`;
-          if (onScreen(g.x, g.y)) ctx.fillText('†', screenX(g.x), screenY(g.y));
+          if (onScreen(g.x, g.y)) {
+            clearCell(g.x, g.y);
+            ctx.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(2)})`;
+            ctx.fillText('†', screenX(g.x), screenY(g.y));
+          }
         }
 
         // Bracieri
         for (const b of state.braziers) {
           if (!state.explored[b.y][b.x]) continue;
-          ctx.fillStyle = b.lit ? (Math.sin(time * 9 + b.x) > 0 ? '#fde4a6' : '#ff9b42') : '#737373';
-          if (onScreen(b.x, b.y)) ctx.fillText('*', screenX(b.x), screenY(b.y));
-        }
-
-        // Oggetti
-        for (const it of state.items) {
-          if (!state.visible[it.y][it.x]) continue;
-          if (!onScreen(it.x, it.y)) continue;
-          const px = screenX(it.x), py = screenY(it.y);
-          const pwDef = POWERUPS[it.type];
-          if (pwDef) {
-            ctx.fillStyle = Math.sin(time * 6 + it.x) > 0 ? pwDef.color : '#ffffff';
-            ctx.fillText(pwDef.char, px, py);
-          } else {
-            ctx.fillStyle = it.type === 'potion' ? '#f87171' : (it.type === 'oil' ? '#fcd34d' : '#fde047');
-            ctx.fillText(it.type === 'potion' ? 'h' : (it.type === 'oil' ? 'o' : '$'), px, py);
+          if (onScreen(b.x, b.y)) {
+            clearCell(b.x, b.y);
+            ctx.fillStyle = b.lit ? (Math.sin(time * 9 + b.x) > 0 ? '#fde4a6' : '#ff9b42') : '#737373';
+            ctx.fillText('*', screenX(b.x), screenY(b.y));
           }
         }
-
-        // Nemici e Boss
-        for (const e of state.enemies) {
-          if (!state.visible[e.y][e.x] && !e.isBoss) continue;
-          if (e.isBoss) {
-            ctx.fillStyle = e.enraged ? '#ef4444' : e.color;
-            ctx.font = `800 ${Math.floor(fontSize * 1.15)}px 'JetBrains Mono', 'Courier New', monospace`;
-            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
-            ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
-          } else {
-            ctx.fillStyle = e.color;
-            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
-          }
-        }
-
-        // Alleato P2: suo simbolo, sua scia, sua luce sui blocchi
-        // (in computeFOV) e aloni dei suoi power-up. Senza skin
-        // resta & azzurro come prima.
-        const remoteSkin = skinById(net.remote && net.remote.skin);
-        const remoteTrail = trailById(net.remote && net.remote.trail);
-        if (net.remote && net.remote.floor === state.floor && (net.mode === 'coop' || (state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]))) {
-          if (onScreen(net.remote.x, net.remote.y)) {
-            const rx = screenX(net.remote.x), ry = screenY(net.remote.y);
-            spawnDust('remote', net.remote.x, net.remote.y, remoteTrail);
-            drawPowerHalos(rx, ry, net.remote);
-            ctx.fillStyle = remoteSkin.id === 'base' ? '#67e8f9' : '#ffffff';
-            ctx.fillText(remoteSkin.id === 'base' ? '&' : remoteSkin.char, rx, ry);
-          }
-        }
-
-        // Giocatore con la sua skin. I power-up si vedono dagli
-        // aloni a cerchi, il simbolo non cambia colore.
-        const skin = mySkin();
-        const px2 = screenX(state.player.x), py2 = screenY(state.player.y);
-        spawnDust('me', state.player.x, state.player.y, myTrail());
-        drawDust(dt);
-        drawPowerHalos(px2, py2, state.player);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(skin.char, px2, py2);
 
         // Neve
         for (const s of (opts.fx ? state.snow : [])) {
@@ -3242,6 +3211,69 @@
             if (onScreen(s.x, s.y)) ctx.fillText('.', screenX(s.x), screenY(s.y));
           }
         }
+
+        // Oggetti
+        for (const it of state.items) {
+          if (!state.visible[it.y][it.x]) continue;
+          if (!onScreen(it.x, it.y)) continue;
+          const px = screenX(it.x), py = screenY(it.y);
+          clearCell(it.x, it.y);
+          const pwDef = POWERUPS[it.type];
+          if (pwDef) {
+            ctx.fillStyle = Math.sin(time * 6 + it.x) > 0 ? pwDef.color : '#ffffff';
+            ctx.fillText(pwDef.char, px, py);
+          } else {
+            ctx.fillStyle = it.type === 'potion' ? '#f87171' : (it.type === 'oil' ? '#fcd34d' : '#fde047');
+            ctx.fillText(it.type === 'potion' ? 'p' : (it.type === 'oil' ? 'o' : '$'), px, py);
+          }
+        }
+
+        // Nemici e Boss
+        for (const e of state.enemies) {
+          if (!state.visible[e.y][e.x] && !e.isBoss) continue;
+          if (onScreen(e.x, e.y)) clearCell(e.x, e.y);
+          if (e.isBoss) {
+            ctx.fillStyle = e.enraged ? '#ef4444' : e.color;
+            ctx.font = `800 ${Math.floor(fontSize * 1.15)}px 'JetBrains Mono', 'Courier New', monospace`;
+            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
+            ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
+          } else {
+            ctx.fillStyle = e.color;
+            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
+          }
+        }
+
+        // Altro giocatore (co-op e gara): sempre il simbolo
+        // della sua skin, anche @ base, mai & forzata. Il
+        // colore e' quello del suo ruolo: host P1 crema,
+        // ospite P2 azzurro, uguale su tutti e due gli schermi.
+        // Sua scia, sua luce sui blocchi (in computeFOV) e
+        // aloni dei suoi power-up restano i suoi.
+        const remoteSkin = skinById(net.remote && net.remote.skin);
+        const remoteTrail = trailById(net.remote && net.remote.trail);
+        if (net.remote && net.remote.floor === state.floor && (net.mode === 'coop' || (state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]))) {
+          if (onScreen(net.remote.x, net.remote.y)) {
+            const rx = screenX(net.remote.x), ry = screenY(net.remote.y);
+            clearCell(net.remote.x, net.remote.y);
+            spawnDust('remote', net.remote.x, net.remote.y, remoteTrail);
+            drawPowerHalos(rx, ry, net.remote);
+            ctx.fillStyle = remotePlayerColor();
+            ctx.fillText(remoteSkin.char, rx, ry);
+          }
+        }
+
+        // Giocatore con la sua skin. In multigiocatore il
+        // colore e' quello del ruolo (host crema, ospite
+        // azzurro), in singolo bianco. I power-up si vedono
+        // dagli aloni a cerchi, il simbolo non cambia colore.
+        const skin = mySkin();
+        const px2 = screenX(state.player.x), py2 = screenY(state.player.y);
+        clearCell(state.player.x, state.player.y);
+        spawnDust('me', state.player.x, state.player.y, myTrail());
+        drawDust(dt);
+        drawPowerHalos(px2, py2, state.player);
+        ctx.fillStyle = myPlayerColor();
+        ctx.fillText(skin.char, px2, py2);
 
         requestAnimationFrame(render);
       }
@@ -4312,11 +4344,11 @@
         '<p>' + C('#fff', 'Per attaccare') + ' cammina addosso a un nemico.</p>' +
         '<p class="text-neutral-500">In alto solo [P] pozione, [O] olio e PAUSA: dalla pausa trovi tutorial, musica, FX (neve, tremolio, flash), PAD (frecce su schermo: con PAD attivo le zone touch sono spente, ci si muove solo col pad), schermo intero, multi e menu principale.</p>' },
       { t: 'LEGENDA SIMBOLI', h:
-        '<p>' + C('#fff', '@') + ' tu, ' + C('#67e8f9', '&amp;') + ' alleato, ' + C('#94a3b8', '&dagger;') + ' eco, ' + C('#fbbf24', '*') + ' braciere, ' + C('#fde047', '$') + ' oro, ' + C('#67e8f9', '&gt;') + ' scala.</p>' +
-        '<p>' + C('#fff', 'Minuscole = utility:') + ' ' + C('#f87171', 'h') + ' vita, ' + C('#fcd34d', 'o') + ' oil.</p>' +
+        '<p>' + C('#fff', '@') + ' tu in singolo (o il simbolo della tua skin). In multigiocatore ognuno ha il suo simbolo scelto e il colore del ruolo: ' + C('#fde4a6', 'host P1 crema') + ', ' + C('#67e8f9', 'ospite P2 azzurro') + '. ' + C('#94a3b8', '&dagger;') + ' eco, ' + C('#fbbf24', '*') + ' braciere, ' + C('#fde047', '$') + ' oro, ' + C('#67e8f9', '&gt;') + ' scala.</p>' +
+        '<p>' + C('#fff', 'Minuscole = utility:') + ' ' + C('#f87171', 'p') + ' pozione, ' + C('#fcd34d', 'o') + ' oil.</p>' +
         '<p>' + C('#fff', 'MAIUSCOLE = power-up:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze.</p>' +
         '<p>' + C('#fff', 'Simboli = mostri:') + ' ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo, ' + C('#a5b4fc', '~') + ' Spettro.</p>' +
-        '<p>' + C('#fff', 'Altri alfabeti = boss:') + ' ' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#38bdf8', '音') + ' Eco Sovrano, ' + C('#e879f9', '氷') + ' Cuore di Gelo.</p>' },
+        '<p>' + C('#fff', 'Altri alfabeti = boss:') + ' ' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#e879f9', '氷') + ' Cuore di Gelo.</p>' },
       { t: 'LUCE E OLIO', h:
         '<p>' + C('#fcd34d', 'OLIO') + ' cala a ogni turno, e sempre di pi&ugrave; man mano che scendi. Meno olio hai, meno lontano vedi.</p>' +
         '<p>A olio ' + C('#fff', '0') + ' arriva il gelo: perdi HP a ogni turno (di pi&ugrave; dal piano 5).</p>' +
@@ -4325,20 +4357,20 @@
       { t: 'COSMETICI', h:
         '<p>Dal menu, ' + C('#fff', 'COSMETICI') + ': paghi con le monete del dungeon accumulate sull&apos;account a fine partita. Tre categorie separate, ognuna si compra ed equipaggia da sola.</p>' +
         '<p>&bull; ' + C('#fff', 'SKIN') + ': solo il simbolo al posto di ' + C('#fff', '@') + '.<br>&bull; ' + C('#fff', 'SCIE') + ': polvere pixel dietro mentre cammini.<br>&bull; ' + C('#fff', 'LUCI') + ': colore dei blocchi che illumini; di default &egrave; giallognola, come la luce dell&apos;olio.</p>' +
-        '<p class="text-neutral-500">In co-op l&apos;altro giocatore vede il tuo simbolo, la tua scia e i blocchi illuminati dalla tua luce. I prezzi sono da farmare giocando.</p>' },
+        '<p class="text-neutral-500">In multigiocatore ognuno si vede col simbolo scelto e col colore del ruolo (host P1 crema, ospite P2 azzurro); l&apos;altro vede anche la tua scia e i blocchi illuminati dalla tua luce. I prezzi sono da farmare giocando.</p>' },
       { t: 'NEMICI E OGGETTI', h:
         '<p>I nemici sono ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo e ' + C('#a5b4fc', '~') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
         '<p>Uccidendoli ottieni XP: a ogni livello hai +15 HP e +2 attacco. Possono lasciare pozioni, olio o oro.</p>' +
-        '<p>&bull; ' + C('#f87171', 'h') + ' vita (pozione), ' + C('#fcd34d', 'o') + ' oil: raccoglili passandoci sopra.<br>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' +
+        '<p>&bull; ' + C('#f87171', 'p') + ' pozione, ' + C('#fcd34d', 'o') + ' oil: raccoglili passandoci sopra.<br>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' +
         '<p>' + C('#fff', 'Power-up rari') + ' (si attivano raccogliendoli, indicatore in alto, aloni a cerchi attorno a te: rosso Rage, blu Shield, ghiaccio Freeze): ' + C('#f87171', 'R') + ' RAGE danno x2 per 20 turni, ' + C('#7dd3fc', 'S') + ' SHIELD blocca del tutto i prossimi 3 danni nemici (una carica a colpo, niente timer), ' + C('#a5f3fc', 'F') + ' FREEZE nemici fermi per 20 turni (il boss &egrave; immune). In co-op Rage e Freeze durano 20 secondi. In co-op ogni risorsa raccolta (pozione, olio, oro, power-up) va a entrambi, ma l\'inventario e\' personale: usarla la scala solo a chi la usa.</p>' },
       { t: 'BOSS ED ECHI', h:
-        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#38bdf8', '音') + ' Eco Sovrano, ' + C('#e879f9', '氷') + ' Cuore di Gelo' + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
+        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#e879f9', '氷') + ' Cuore di Gelo' + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
         '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
       { t: 'MULTIPLAYER E GARA', h:
         '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa. Chi crea sceglie ' + C('#fff', 'GARA') + ' (uno contro l&apos;altro) oppure ' + C('#67e8f9', 'CO-OP') + ': in co-op e tempo reale lento: i mostri si muovono ogni mezzo secondo e inseguono il giocatore piu vicino, loot, oro, XP e nemici sono condivisi, si scende insieme e se uno cade finisce per tutti e due, niente respawn. Chi crea la stanza e il cervello della partita, l altro manda solo i movimenti.</p>' +
-        '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. L&apos;altro compare come ' + C('#67e8f9', '&amp;') + '.</p>' +
+        '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. In gara e in co-op ognuno compare col simbolo della sua skin e col colore del ruolo: ' + C('#fde4a6', 'host P1 crema') + ', ' + C('#67e8f9', 'ospite P2 azzurro') + ', uguali su tutti e due gli schermi.</p>' +
         '<p>' + C('#fff', 'Endless:') + ' ultimo in piedi vince, chi muore perde e la partita finisce per tutti e due. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
         '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
         '<p class="text-neutral-500">Nemici e oggetti non sono condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
