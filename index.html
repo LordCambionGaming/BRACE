@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>BRACE</title>
+  <title class="notranslate" translate="no">BRACE</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -227,6 +227,24 @@
       right: max(12px, env(safe-area-inset-right));
       bottom: calc(86px + env(safe-area-inset-bottom));
     }
+
+    /* Google Translate: selettore discreto in basso a sinistra,
+       niente banner in alto che sposta il gioco. */
+    #google_translate_element {
+      position: fixed; z-index: 60;
+      left: max(8px, env(safe-area-inset-left));
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      opacity: 0.55; transition: opacity 0.2s;
+    }
+    #google_translate_element:hover, #google_translate_element:focus-within { opacity: 1; }
+    #google_translate_element .goog-te-gadget { font-size: 0; color: transparent; }
+    #google_translate_element select {
+      background: #0a0608; color: #fde4a6;
+      border: 1px solid rgba(245,190,95,0.35); border-radius: 8px;
+      font-size: 11px; padding: 3px 4px; max-width: 130px; cursor: pointer;
+    }
+    .goog-te-banner-frame.skiptranslate { display: none !important; }
+    body { top: 0 !important; }
   </style>
 </head>
 <body class="flex flex-col h-screen w-screen bg-[#050507]">
@@ -234,7 +252,7 @@
   <!-- hud top in alto -->
   <header class="panel border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs z-10 shrink-0">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span class="font-extrabold text-[#fde4a6] tracking-[0.22em] text-sm">BRACE</span>
+      <span class="notranslate font-extrabold text-[#fde4a6] tracking-[0.22em] text-sm" translate="no">BRACE</span>
       <span class="text-neutral-400">FLOOR <strong id="hudFloor" class="text-white">-1</strong></span>
       <span class="text-neutral-400">LVL <strong id="hudLv" class="text-white">1</strong></span>
       <span class="text-red-400 font-semibold">HP <strong id="hudHp" class="text-white">100/100</strong></span>
@@ -248,12 +266,12 @@
          Tutto il resto sta nel menu di pausa. -->
     <div class="flex items-center gap-1.5 sm:gap-2">
       <button id="btnPotion" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Drink potion (P key)">
-        [P] <strong id="hudPotions" class="text-white">3</strong>
+        <span class="notranslate" translate="no">[P]</span> <strong id="hudPotions" class="text-white">3</strong>
       </button>
       <button id="btnOil" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Use oil (O key)">
-        [O] <strong id="hudFlasks" class="text-white">3</strong>
+        <span class="notranslate" translate="no">[O]</span> <strong id="hudFlasks" class="text-white">3</strong>
       </button>
-      <button id="btnPause" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold tracking-[0.14em] cursor-pointer" title="Pause and options (Esc)">&#10073;&#10073; PAUSE</button>
+      <button id="btnPause" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold tracking-[0.14em] cursor-pointer" title="Pause and options (Esc)"><span class="notranslate" translate="no">&#10073;&#10073;</span> PAUSE</button>
     </div>
   </header>
 
@@ -273,7 +291,7 @@
 
   <!-- canvas -->
   <main id="canvasContainer" class="relative flex-1 flex items-center justify-center overflow-hidden bg-[#050507] p-1">
-    <canvas id="gameCanvas"></canvas>
+    <canvas id="gameCanvas" class="notranslate" translate="no"></canvas>
 
   </main>
 
@@ -281,14 +299,14 @@
   <footer class="panel border-t px-3 py-2 z-10 shrink-0 h-[74px] flex flex-col justify-between">
     <div id="logBox" class="log-box overflow-y-auto flex flex-col gap-0.5 text-xs leading-snug"></div>
     <div class="hidden sm:flex items-center justify-between text-[10px] text-neutral-500 pt-1 border-t border-neutral-800/80">
-      <span>WASD / Arrows &bull; Space: wait &bull; P: potion &bull; O: oil &bull; Esc: pause</span>
+      <span><span class="notranslate" translate="no">WASD</span> / Arrows &bull; Space: wait &bull; <span class="notranslate" translate="no">P</span>: potion &bull; <span class="notranslate" translate="no">O</span>: oil &bull; Esc: pause</span>
       <span>ATK <strong id="hudAtk" class="text-neutral-300">12-16</strong></span>
     </div>
   </footer>
     <div id="hitFlash" class="pointer-events-none fixed inset-0 bg-red-600/0 transition-opacity duration-100 z-10"></div>
 
     <!-- d-pad: fuori dal canvas, fixed allo schermo, lo shake non lo muove -->
-    <div id="dpad" class="grid grid-cols-3 gap-1.5 md:hidden opacity-90">
+    <div id="dpad" class="notranslate grid grid-cols-3 gap-1.5 md:hidden opacity-90" translate="no">
       <div></div>
       <button class="dpad-btn" data-dx="0" data-dy="-1" aria-label="Up">&#9650;</button>
       <div></div>
@@ -324,7 +342,7 @@
     <div class="panel border rounded-2xl p-6 max-w-sm w-full flex flex-col gap-4 text-xs">
       <div class="flex items-center justify-between">
         <span class="font-extrabold tracking-[0.2em] text-[#fde4a6]">MULTIPLAYER</span>
-        <button id="btnCloseNet" class="text-neutral-400 hover:text-white cursor-pointer px-2 py-1">✕</button>
+        <button id="btnCloseNet" class="notranslate text-neutral-400 hover:text-white cursor-pointer px-2 py-1" translate="no">✕</button>
       </div>
 
       <!-- passo 1: crea o entra -->
@@ -360,7 +378,7 @@
       <div id="netScreenLobby" class="hidden flex-col gap-4">
         <div class="text-center">
           <div class="text-neutral-500 tracking-[0.2em] text-[10px]">ROOM CODE</div>
-          <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">····</div>
+          <div id="lobbyCode" class="notranslate text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1" translate="no">····</div>
           <div class="text-neutral-500 mt-1">Send it to the other player.</div>
           <div id="lobbyMode" class="text-cyan-300 font-bold mt-1">RACE</div>
         </div>
@@ -386,7 +404,7 @@
   <!-- titolo -->
   <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-[#050507]/92 p-4">
     <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
-      <pre class="text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none">
+      <pre class="notranslate text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none" translate="no" aria-label="BRACE">
   ____  ____      _    ____ _____
  | __ )|  _ \    / \  / ___| ____|
  |  _ \| |_) |  / _ \| |   |  _|
@@ -507,7 +525,7 @@
   <!-- crediti -->
   <div id="creditsOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4">
     <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
-      <pre class="text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none">
+      <pre class="notranslate text-[#fde4a6] text-[10px] sm:text-xs font-bold leading-none text-left inline-block mx-auto whitespace-pre select-none" translate="no" aria-label="BRACE">
   ____  ____      _    ____ _____
  | __ )|  _ \    / \  / ___| ____|
  |  _ \| |_) |  / _ \| |   |  _|
@@ -1506,8 +1524,12 @@
             sp.style.color = d.color;
             // Shield mostra le cariche rimaste (x3, x2, x1),
             // Rage/Freeze i turni o secondi rimasti.
-            sp.textContent = d.char + ' ' + d.name + ' ' +
-              (d.charges ? 'x' + powerLeft(p, d.key) : Math.ceil(powerLeft(p, d.key)));
+            const glyph = document.createElement('span');
+            glyph.className = 'notranslate'; glyph.setAttribute('translate', 'no');
+            glyph.textContent = d.char;
+            sp.appendChild(glyph);
+            sp.appendChild(document.createTextNode(' ' + d.name + ' ' +
+              (d.charges ? 'x' + powerLeft(p, d.key) : Math.ceil(powerLeft(p, d.key)))));
             powerBar.appendChild(sp);
           }
         } else {
@@ -2370,11 +2392,17 @@
         document.getElementById('raceSub').textContent = reasonText;
         const rows = document.getElementById('raceRows');
         rows.textContent = '';
-        [[mine, 'TU', net.role], [other, other.tag, net.role === 'host' ? 'client' : 'host']].forEach(function (it) {
+        [[mine, 'YOU', net.role], [other, other.tag, net.role === 'host' ? 'client' : 'host']].forEach(function (it) {
           const row = document.createElement('div');
           row.className = 'flex justify-between gap-3';
           const left = document.createElement('span');
-          left.textContent = (res.winner === it[2] ? '\u2605 ' : '') + it[1];
+          if (res.winner === it[2]) {
+            const star = document.createElement('span');
+            star.className = 'notranslate'; star.setAttribute('translate', 'no');
+            star.textContent = '\u2605 ';
+            left.appendChild(star);
+          }
+          left.appendChild(document.createTextNode(it[1]));
           left.style.color = playerColor(it[2]);
           const right = document.createElement('strong');
           right.className = 'text-white';
@@ -2866,16 +2894,28 @@
           : 'RACE' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'first to floor -' + net.goal) : '');
         const roleName = net.role === 'host' ? 'HOST P1' : 'GUEST P2';
         const lobbyMe = document.getElementById('lobbyMe');
-        lobbyMe.textContent = mySkin().char + ' YOU (' + roleName + ')';
+        lobbyMe.textContent = '';
+        const meGlyph = document.createElement('span');
+        meGlyph.className = 'notranslate'; meGlyph.setAttribute('translate', 'no');
+        meGlyph.textContent = mySkin().char;
+        lobbyMe.appendChild(meGlyph);
+        lobbyMe.appendChild(document.createTextNode(' YOU (' + roleName + ')'));
         lobbyMe.style.color = playerColor(net.role);
         const meR = document.getElementById('lobbyMeReady');
         meR.textContent = net.myReady ? 'READY ✓' : 'not ready';
         meR.className = net.myReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
         const lobbyOther = document.getElementById('lobbyOther');
-        lobbyOther.textContent = net.paired
-          ? skinById(net.otherSkin).char + ' ' + (net.otherTag || 'OTHER PLAYER') +
-            (net.role === 'client' ? ' (HOST P1)' : ' (GUEST P2)')
-          : 'OTHER PLAYER';
+        lobbyOther.textContent = '';
+        if (net.paired) {
+          const otherGlyph = document.createElement('span');
+          otherGlyph.className = 'notranslate'; otherGlyph.setAttribute('translate', 'no');
+          otherGlyph.textContent = skinById(net.otherSkin).char;
+          lobbyOther.appendChild(otherGlyph);
+          lobbyOther.appendChild(document.createTextNode(' ' + (net.otherTag || 'OTHER PLAYER') +
+            (net.role === 'client' ? ' (HOST P1)' : ' (GUEST P2)')));
+        } else {
+          lobbyOther.textContent = 'OTHER PLAYER';
+        }
         lobbyOther.style.color = remotePlayerColor();
         const otR = document.getElementById('lobbyOtherReady');
         if (!net.paired) {
@@ -4006,7 +4046,8 @@
             const row = document.createElement('div');
             row.className = 'flex items-center gap-3 border border-neutral-800 rounded-xl px-3 py-2.5';
             const sym = document.createElement('span');
-            sym.className = 'text-xl font-extrabold w-10 text-center';
+            sym.className = 'notranslate text-xl font-extrabold w-10 text-center';
+            sym.setAttribute('translate', 'no');
             if (cat.key === 'skin') {
               sym.textContent = item.char;
               sym.style.color = '#ffffff';
@@ -4023,7 +4064,8 @@
             mid.className = 'flex-1';
             const nm = document.createElement('div');
             nm.textContent = item.name;
-            nm.className = 'text-white font-extrabold text-xs tracking-[0.16em]';
+            nm.className = 'notranslate text-white font-extrabold text-xs tracking-[0.16em]';
+            nm.setAttribute('translate', 'no');
             const sub = document.createElement('div');
             sub.textContent = item.price === 0
               ? (cat.key === 'light' ? 'default oil-yellow on blocks'
@@ -4316,7 +4358,14 @@
   <script>
   (function () {
     var KEY = 'brace_tut_seen';
-    var C = function (col, t) { return '<strong style="color:' + col + '">' + t + '</strong>'; };
+    var C = function (col, t) {
+      // Solo i simboli di gioco (un glyph, o [P]/[O]) sono
+      // notranslate: Google non deve toccarli. Le parole
+      // evidenziate restano traducibili come il resto.
+      var glyph = /^(@|%|\^|~|\*|\$|&gt;|p|o|R|S|F|0|炎|音|氷|\[P\]|\[O\])$/.test(t);
+      return '<strong' + (glyph ? ' class="notranslate" translate="no"' : '') +
+        ' style="color:' + col + '">' + t + '</strong>';
+    };
     var pages = [
       { t: 'GOAL', h:
         '<p>The dungeon is <b>corrupted code</b>: broken lines, brackets never closed. The monsters are characters escaped from the source &mdash; ' + C('#c084fc', '%') + ' Shears cuts, ' + C('#67e8f9', '^') + ' Spike pierces, ' + C('#a5b4fc', '~') + ' Serpent slips between the lines. You are ' + C('#fff', '@') + ', the last readable character: descend and clean the file, floor after floor.</p>' +
@@ -4419,7 +4468,12 @@
       btns.forEach(function (b) {
         var short = b.getAttribute('data-short');
         var state = broken ? 'N/D' : (wanted ? 'ON' : 'OFF');
-        b.textContent = short ? '\u266A ' + state : '\u266A MUSIC: ' + state;
+        b.textContent = '';
+        var note = document.createElement('span');
+        note.className = 'notranslate'; note.setAttribute('translate', 'no');
+        note.textContent = '\u266A';
+        b.appendChild(note);
+        b.appendChild(document.createTextNode(short ? ' ' + state : ' MUSIC: ' + state));
         b.style.opacity = (broken || !wanted) ? '0.6' : '1';
       });
     }
@@ -4464,5 +4518,37 @@
     paint();
   })();
   </script>
+
+  <!-- traduzione automatica Google: pagina base inglese,
+       lingua del browser applicata da sola al primo avvio -->
+  <div id="google_translate_element" class="notranslate" title="Language"></div>
+  <script>
+  (function () {
+    // Se l'utente ha gia' scelto una lingua nel selettore,
+    // Google l'ha salvata nel cookie googtrans: non toccarla.
+    // Altrimenti imposta la lingua del browser (inglese = base).
+    try {
+      if (!/(^|;\s*)googtrans=/.test(document.cookie)) {
+        var nav = (navigator.language || 'en').toLowerCase();
+        var lang = nav.split('-')[0];
+        if (nav.indexOf('zh-tw') === 0 || nav.indexOf('zh-hk') === 0) lang = 'zh-TW';
+        else if (lang === 'zh') lang = 'zh-CN';
+        else if (lang === 'he') lang = 'iw';
+        else if (lang === 'fil') lang = 'tl';
+        if (/^[a-z]{2,3}(-[A-Z]{2})?$/.test(lang) && lang !== 'en') {
+          document.cookie = 'googtrans=/en/' + lang + '; path=/';
+        }
+      }
+    } catch (e) {}
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'en',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE
+      }, 'google_translate_element');
+    };
+  })();
+  </script>
+  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>
