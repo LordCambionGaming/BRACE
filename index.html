@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>BRACE</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -95,6 +95,138 @@
     .shake {
       animation: shake 0.15s linear;
     }
+
+    #pauseNote:empty {
+      display: none;
+    }
+
+    /* Telefono: dvh segue la barra del browser, cosi' niente
+       viene tagliato sotto. Le schermate sopra il gioco
+       scorrono se non ci stanno, invece di uscire dallo schermo. */
+    body {
+      height: 100dvh;
+    }
+
+    #startOverlay, #accountOverlay, #leaderboardOverlay,
+    #creditsOverlay, #raceOverlay, #gameOverOverlay, #netModal, #tutModal,
+    #pauseOverlay {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    #startOverlay > div, #accountOverlay > div, #leaderboardOverlay > div,
+    #creditsOverlay > div, #raceOverlay > div, #gameOverOverlay > div,
+    #netModal > div, #tutModal > div, #pauseOverlay > div {
+      margin: auto;
+      width: 100%;
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Menu principale da telefono: una colonna, pulsanti grandi
+       da toccare col pollice, logo che si stringe da solo. */
+    @media (max-width: 640px) {
+      #startOverlay > div {
+        padding: 20px 16px;
+        gap: 14px;
+      }
+      #startOverlay pre, #creditsOverlay pre {
+        font-size: clamp(7px, 2.55vw, 11px);
+        max-width: 100%;
+      }
+      #startOverlay button {
+        min-height: 52px;
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        touch-action: manipulation;
+      }
+      #btnStart {
+        min-height: 60px;
+        font-size: 16px;
+      }
+      #accountLine {
+        margin-top: -6px;
+        line-height: 1.5;
+      }
+      /* Campi account/multi: 16px evita lo zoom automatico iOS. */
+      input {
+        font-size: 16px !important;
+        min-height: 48px;
+      }
+      header button {
+        min-height: 44px;
+        min-width: 44px;
+      }
+      /* Menu di pausa da telefono: pulsanti grandi, una colonna. */
+      #pauseOverlay button {
+        min-height: 52px;
+        font-size: 14px;
+        touch-action: manipulation;
+      }
+    }
+
+    /* Telefoni bassi o in orizzontale: menu compatto ma intero. */
+    @media (max-height: 700px) {
+      #startOverlay > div {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        gap: 10px;
+      }
+      #startOverlay button {
+        min-height: 46px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+      }
+      #btnStart {
+        min-height: 52px;
+      }
+    }
+
+    /* Layout stabile in partita: niente salti quando compaiono
+       boss/power-up, cambiano i numeri HUD o arrivano log.
+       Il PAD sta fuori dal contenitore canvas: lo shake di
+       combattimento trasforma quel contenitore e un elemento
+       fixed dentro un elemento trasformato si ancora a lui,
+       non allo schermo, quindi il pad saltava a ogni colpo. */
+    header { flex: none; height: 64px; overflow: hidden; align-content: flex-start; }
+    @media (max-width: 900px) { header { height: 110px; } }
+    header span { white-space: nowrap; }
+    #p2Badge { visibility: hidden; }
+    #p2Badge.p2-on { visibility: visible; }
+    /* Una sola striscia riservata per gara/boss/power-up:
+       altezza sempre uguale, le barre compaiono dentro. */
+    #statusBar {
+      flex: none; height: 30px; overflow: hidden;
+      display: flex; align-items: stretch; gap: 10px;
+      padding: 0 10px; background: #0a0608;
+      border-bottom: 1px solid rgba(245,190,95,0.14);
+    }
+    #raceBar, #bossBarWrap, #powerBar {
+      align-items: center; white-space: nowrap; overflow: hidden;
+    }
+    #bossBarWrap { flex: 1 1 auto; min-width: 0; gap: 8px; }
+    #bossName { overflow: hidden; text-overflow: ellipsis; }
+    #raceBar { flex: 0 1 auto; gap: 10px; }
+    #powerBar { flex: 0 0 auto; gap: 10px; margin-left: auto; }
+    /* Console/log: altezza fissa, righe tronche, mai a capo. */
+    footer { flex: none; height: 74px; overflow: hidden; }
+    #logBox { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+    #logBox > div {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1.45;
+    }
+    /* PAD ancorato allo schermo, sopra la console, mai mosso
+       da log/barre/shake. */
+    #dpad {
+      position: fixed; z-index: 20;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: calc(86px + env(safe-area-inset-bottom));
+    }
   </style>
 </head>
 <body class="flex flex-col h-screen w-screen bg-[#050507]">
@@ -109,58 +241,54 @@
       <span class="text-amber-300 font-semibold">OLIO <strong id="hudOil" class="text-white">100</strong></span>
       <span class="text-yellow-300 font-semibold">ORO <strong id="hudGold" class="text-white">0</strong></span>
       <span class="text-neutral-400 hidden sm:inline">RECORD <strong id="hudRecord" class="text-[#fde4a6]">0</strong></span>
-      <span id="p2Badge" class="hidden text-cyan-300 font-semibold">P2 <strong id="hudP2Hp" class="text-white">100</strong></span>
+      <span id="p2Badge" class="text-cyan-300 font-semibold">P2 <strong id="hudP2Hp" class="text-white">100</strong></span>
     </div>
 
+    <!-- In alto solo i tasti utili in partita: pozione, olio, pausa.
+         Tutto il resto sta nel menu di pausa. -->
     <div class="flex items-center gap-1.5 sm:gap-2">
-      <button id="btnPotion" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+      <button id="btnPotion" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Bevi pozione (tasto P)">
         [P] <strong id="hudPotions" class="text-white">3</strong>
       </button>
-      <button id="btnOil" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+      <button id="btnOil" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Usa olio (tasto O)">
         [O] <strong id="hudFlasks" class="text-white">3</strong>
       </button>
-      <button class="js-tut-btn btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Come si gioca">?</button>
-      <button class="js-music-btn btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Musica (tasto M)" data-short="1">&#9834;</button>
-      <button id="btnFx" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
-      <button id="btnPad" class="btn-amber px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
-      <button id="btnMenu" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer" title="Torna al menu principale (Esc)">MENU</button>
-      <button id="btnNetToggle" class="btn-amber px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
-        MULTI <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
-      </button>
+      <button id="btnPause" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold tracking-[0.14em] cursor-pointer" title="Pausa e opzioni (Esc)">&#10073;&#10073; PAUSA</button>
     </div>
   </header>
 
-  <!-- classifica gara -->
-  <div id="raceBar" class="hidden bg-[#06090d] border-b border-cyan-500/30 px-3 py-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[11px] z-10 shrink-0"></div>
-
-  <!-- barra HP boss -->
-  <div id="bossBarWrap" class="hidden bg-[#0a0608] border-b border-red-500/40 px-4 py-1.5 flex items-center gap-3 text-xs z-10 shrink-0">
-    <span id="bossName" class="font-extrabold tracking-[0.18em] text-red-400 uppercase whitespace-nowrap">BOSS</span>
-    <div class="flex-1 h-2 bg-neutral-900 rounded overflow-hidden border border-red-500/35">
-      <div id="bossHpFill" class="h-full bg-gradient-to-r from-red-600 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+  <!-- Striscia di stato ad altezza fissa: gara, boss e
+       power-up compaiono qui dentro senza spostare canvas/PAD. -->
+  <div id="statusBar" class="z-10">
+    <div id="raceBar" class="hidden text-[11px]"></div>
+    <div id="bossBarWrap" class="hidden text-xs">
+      <span id="bossName" class="font-extrabold tracking-[0.14em] text-red-400 uppercase">BOSS</span>
+      <div class="flex-1 h-2 min-w-[40px] bg-neutral-900 rounded overflow-hidden border border-red-500/35">
+        <div id="bossHpFill" class="h-full bg-gradient-to-r from-red-600 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+      </div>
+      <span id="bossHpText" class="text-neutral-200 font-bold">0/0</span>
     </div>
-    <span id="bossHpText" class="text-neutral-200 font-bold whitespace-nowrap">0/0</span>
-  </div>
-
-  <!-- legenda -->
-  <div class="bg-[#08080b] border-b border-neutral-800/80 px-3 py-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[11px] text-neutral-400 z-10 shrink-0">
-    <span><strong class="text-white">@</strong> Tu</span>
-    <span><strong class="text-cyan-300">&amp;</strong> Alleato</span>
-    <span><strong class="text-slate-400">&dagger;</strong> Eco</span>
-    <span><strong class="text-amber-400">*</strong> Braciere</span>
-    <span><strong class="text-yellow-300">$</strong> Oro</span>
-    <span><strong class="text-cyan-300">&gt;</strong> Scala</span>
-    <span><strong class="text-violet-400">g</strong>/<strong class="text-cyan-300">l</strong>/<strong class="text-indigo-300">s</strong> Nemici</span>
-    <span><strong class="text-orange-400">B</strong>/<strong class="text-sky-400">W</strong>/<strong class="text-fuchsia-400">K</strong> Boss</span>
+    <div id="powerBar" class="hidden text-[11px] font-bold"></div>
   </div>
 
   <!-- canvas -->
   <main id="canvasContainer" class="relative flex-1 flex items-center justify-center overflow-hidden bg-[#050507] p-1">
     <canvas id="gameCanvas"></canvas>
+
+  </main>
+
+  <!-- logs -->
+  <footer class="panel border-t px-3 py-2 z-10 shrink-0 h-[74px] flex flex-col justify-between">
+    <div id="logBox" class="log-box overflow-y-auto flex flex-col gap-0.5 text-xs leading-snug"></div>
+    <div class="hidden sm:flex items-center justify-between text-[10px] text-neutral-500 pt-1 border-t border-neutral-800/80">
+      <span>WASD / Frecce &bull; Spazio: attendi &bull; P: pozione &bull; O: olio &bull; Esc: pausa</span>
+      <span>ATK <strong id="hudAtk" class="text-neutral-300">12-16</strong></span>
+    </div>
+  </footer>
     <div id="hitFlash" class="pointer-events-none fixed inset-0 bg-red-600/0 transition-opacity duration-100 z-10"></div>
 
-    <!-- d-pad touch screen -->
-    <div id="dpad" class="fixed bottom-24 right-3 z-20 grid grid-cols-3 gap-1.5 md:hidden opacity-90">
+    <!-- d-pad: fuori dal canvas, fixed allo schermo, lo shake non lo muove -->
+    <div id="dpad" class="grid grid-cols-3 gap-1.5 md:hidden opacity-90">
       <div></div>
       <button class="dpad-btn" data-dx="0" data-dy="-1" aria-label="Su">&#9650;</button>
       <div></div>
@@ -171,16 +299,24 @@
       <button class="dpad-btn" data-dx="0" data-dy="1" aria-label="Giù">&#9660;</button>
       <div></div>
     </div>
-  </main>
 
-  <!-- logs -->
-  <footer class="panel border-t px-3 py-2 z-10 shrink-0 h-[74px] flex flex-col justify-between">
-    <div id="logBox" class="log-box overflow-y-auto flex flex-col gap-0.5 text-xs leading-snug"></div>
-    <div class="hidden sm:flex items-center justify-between text-[10px] text-neutral-500 pt-1 border-t border-neutral-800/80">
-      <span>WASD / Frecce &bull; Spazio: attendi &bull; P: pozione &bull; O: olio</span>
-      <span>ATK <strong id="hudAtk" class="text-neutral-300">12-16</strong></span>
+  <!-- pausa: opzioni e uscita, fuori dalla barra in alto -->
+  <div id="pauseOverlay" class="fixed inset-0 z-[32] hidden items-center justify-center bg-black/85 p-4">
+    <div class="panel border rounded-2xl px-6 py-6 max-w-sm w-full text-center flex flex-col gap-3">
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">PAUSA</div>
+      <div id="pauseNote" class="text-[11px] text-neutral-500 leading-relaxed"></div>
+      <button id="btnResume" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">RIPRENDI</button>
+      <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
+      <button class="js-music-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
+      <button id="btnFx" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
+      <button id="btnPad" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
+      <button id="btnFullscreenPause" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SCHERMO INTERO</button>
+      <button id="btnNetToggle" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
+        MULTI <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
+      </button>
+      <button id="btnMenu" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">MENU PRINCIPALE</button>
     </div>
-  </footer>
+  </div>
 
   <!-- multigiocatore: prima scegli, poi aspetti in lobby finche'
        siete pronti tutti e due e la partita parte insieme -->
@@ -275,6 +411,7 @@
         <button id="btnAccount" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT</button>
         <button id="btnLeaderboard" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CLASSIFICA</button>
         <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
+        <button id="btnFullscreen" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SCHERMO INTERO</button>
       </div>
     </div>
   </div>
@@ -427,16 +564,18 @@
       const FLOOR = '.';
       const STAIRS = '>';
 
+      // Legenda: minuscole = utility, MAIUSCOLE = power-up,
+      // simboli ASCII strani = mostri, altri alfabeti = boss.
       const ENEMIES = [
-        { char: 'g', name: 'Ombra',   hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
-        { char: 'l', name: 'Lupo',    hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
-        { char: 's', name: 'Spettro', hp: 25, atkMin: 3, atkMax: 4, xp: 35, color: '#a5b4fc', minFloor: 2 }
+        { char: '%', name: 'Ombra',   hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
+        { char: '^', name: 'Lupo',    hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
+        { char: '~', name: 'Spettro', hp: 25, atkMin: 3, atkMax: 4, xp: 35, color: '#a5b4fc', minFloor: 2 }
       ];
 
       const BOSSES = [
-        { char: 'B', name: 'Divoratore di Braci', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
-        { char: 'W', name: 'Eco Sovrano',         baseHp: 140, atkMin: 7, atkMax: 11, xp: 200, color: '#38bdf8', pattern: 'lineDash' },
-        { char: 'K', name: 'Cuore di Gelo',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
+        { char: '炎', name: 'Divoratore di Braci', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
+        { char: '音', name: 'Eco Sovrano',         baseHp: 140, atkMin: 7, atkMax: 11, xp: 200, color: '#38bdf8', pattern: 'lineDash' },
+        { char: '氷', name: 'Cuore di Gelo',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
       ];
 
       function getDifficulty(floor) {
@@ -458,6 +597,7 @@
       const startOverlay = document.getElementById('startOverlay');
       const gameOverOverlay = document.getElementById('gameOverOverlay');
       const netModal = document.getElementById('netModal');
+      const pauseOverlay = document.getElementById('pauseOverlay');
       const netStatus = document.getElementById('netStatus');
       const netDot = document.getElementById('netDot');
       const hitFlash = document.getElementById('hitFlash');
@@ -476,9 +616,15 @@
       let viewRows = 24;
       let camX = 0;
       let camY = 0;
+      let lastContainerW = 0;
+      let lastContainerH = 0;
       let fontSize = 15;
       let time = 0;
       let lastTs = 0;
+
+      // Pausa: pannello opzioni sopra la partita. Da solo blocca
+      // tutto; in co-op l'host ferma anche mostri e azioni.
+      let paused = false;
 
       // Stato multiplayer (isolato per non bloccare mai il single-player)
       const race = { done: false };
@@ -1024,7 +1170,8 @@
           oil: 100, maxOil: 100,
           atkMin: 12, atkMax: 16,
           lv: 1, xp: 0, nextXp: 50,
-          gold: 0, potions: 3, flasks: 3
+          gold: 0, potions: 3, flasks: 3,
+          power: { furia: 0, scudo: 0, gelo: 0 }, powerFresh: {}
         };
       }
 
@@ -1066,6 +1213,7 @@
         levelup(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.2,'square',0.05),i*110)); },
         cold(){ sfxTone(880,840,0.3,'sine',0.04); },
         boss(){ sfxTone(110,55,0.6,'sawtooth',0.14); sfxNoise(0.5,0.12,350); },
+        power(){ [659,880,1175].forEach((f,i)=>setTimeout(()=>sfxTone(f,f,0.18,'square',0.06),i*90)); },
         death(){ sfxTone(220,36,1.4,'sawtooth',0.13); sfxNoise(1.2,0.09,400); }
       };
 
@@ -1089,6 +1237,76 @@
         container.classList.add('shake');
       }
 
+      // ===== Power-up trovati nel dungeon =====
+      // Si attivano subito raccogliendoli. Rage e Freeze durano
+      // a lungo: 20 turni da solo, 20 secondi in co-op (tick da
+      // mezzo secondo). Shield invece non va a tempo: blocca
+      // del tutto i prossimi 3 danni nemici e si consuma a
+      // ogni colpo subito, poi finisce.
+      // Personali: in co-op li applica solo l'host e viaggiano
+      // dentro lo snapshot, come HP e olio. Il giocatore @ si
+      // tinge del colore del power-up attivo.
+      const POWERUPS = {
+        power_furia: { key: 'furia', char: 'R', name: 'RAGE', color: '#f87171', dur: 20, desc: 'danno x2' },
+        power_scudo: { key: 'scudo', char: 'S', name: 'SHIELD', color: '#7dd3fc', charges: 3, desc: 'blocca i prossimi 3 danni nemici' },
+        power_gelo:  { key: 'gelo',  char: 'F', name: 'FREEZE',  color: '#a5f3fc', dur: 20, desc: 'nemici fermi (boss immune)' }
+      };
+      function ensurePower(pl) {
+        if (!pl.power) pl.power = { furia: 0, scudo: 0, gelo: 0 };
+        if (!pl.powerFresh) pl.powerFresh = {};
+        // Vecchi valori Shield erano secondi di timer: ora sono
+        // cariche, massimo 3.
+        if (pl.power.scudo > 3) pl.power.scudo = 3;
+        return pl.power;
+      }
+      function powerLeft(pl, key) { return pl ? (ensurePower(pl)[key] || 0) : 0; }
+      // Danno che il giocatore fa: Furia raddoppia.
+      function playerDamage(pl) {
+        const dmg = randInt(pl.atkMin, pl.atkMax);
+        return powerLeft(pl, 'furia') > 0 ? dmg * 2 : dmg;
+      }
+      // Danno nemico ricevuto: Shield blocca tutto il colpo e
+      // consuma una carica. A cariche finite torna il danno
+      // normale. Ritorna 0 quando il colpo e' stato bloccato.
+      function enemyDamage(pl, dmg) {
+        if (dmg > 0 && powerLeft(pl, 'scudo') > 0) {
+          pl.power.scudo--;
+          return 0;
+        }
+        return dmg;
+      }
+      function activatePower(pl, type) {
+        const def = POWERUPS[type];
+        if (!def) return null;
+        ensurePower(pl)[def.key] = def.charges || def.dur;
+        // Il turno di raccolta non scala (solo power-up a tempo).
+        if (!def.charges) pl.powerFresh[def.key] = true;
+        return def;
+      }
+      // Testo di durata per il log: turni da solo, secondi in
+      // co-op; Shield ha le cariche gia' nella descrizione.
+      function powerLogText(def, coop) {
+        if (def.charges) return def.desc + '.';
+        return def.desc + ' per ' + def.dur + (coop ? 's.' : ' turni.');
+      }
+      // Scala i timer di amount (1 turno da solo, 0.5s in co-op).
+      // Shield non scorre col tempo: si consuma coi colpi.
+      // Ritorna i nomi scaduti, per il log.
+      function tickPower(pl, amount) {
+        const ended = [];
+        if (!pl) return ended;
+        const pw = ensurePower(pl);
+        for (const type in POWERUPS) {
+          const def = POWERUPS[type];
+          if (def.charges) continue;
+          if (pw[def.key] <= 0) continue;
+          if (pl.powerFresh[def.key]) { pl.powerFresh[def.key] = false; continue; }
+          pw[def.key] = Math.max(0, pw[def.key] - amount);
+          if (pw[def.key] === 0) ended.push(def);
+        }
+        return ended;
+      }
+
       function updateHUD() {
         renderRaceBar();
         const p = state.player;
@@ -1098,7 +1316,25 @@
         document.getElementById('hudHp').textContent = `${Math.max(0, p.hp)}/${p.maxHp}`;
         document.getElementById('hudOil').textContent = `${Math.max(0, Math.ceil(p.oil))}`;
         document.getElementById('hudGold').textContent = p.gold;
-        document.getElementById('hudAtk').textContent = `${p.atkMin}-${p.atkMax}`;
+        const atkMult = powerLeft(p, 'furia') > 0 ? 2 : 1;
+        document.getElementById('hudAtk').textContent = `${p.atkMin * atkMult}-${p.atkMax * atkMult}`;
+        const powerBar = document.getElementById('powerBar');
+        const activePower = Object.values(POWERUPS).filter(d => powerLeft(p, d.key) > 0);
+        if (activePower.length) {
+          powerBar.classList.remove('hidden'); powerBar.classList.add('flex');
+          powerBar.textContent = '';
+          for (const d of activePower) {
+            const sp = document.createElement('span');
+            sp.style.color = d.color;
+            // Shield mostra le cariche rimaste (x3, x2, x1),
+            // Rage/Freeze i turni o secondi rimasti.
+            sp.textContent = d.char + ' ' + d.name + ' ' +
+              (d.charges ? 'x' + powerLeft(p, d.key) : Math.ceil(powerLeft(p, d.key)));
+            powerBar.appendChild(sp);
+          }
+        } else {
+          powerBar.classList.add('hidden'); powerBar.classList.remove('flex');
+        }
         document.getElementById('hudPotions').textContent = p.potions;
         document.getElementById('hudFlasks').textContent = p.flasks;
         // Il record in alto e' quello dell'account attivo, non quello
@@ -1109,21 +1345,21 @@
 
         const badge = document.getElementById('p2Badge');
         if (net.remote && net.remote.floor === state.floor) {
-          badge.classList.remove('hidden');
+          badge.classList.add('p2-on');
           document.getElementById('hudP2Hp').textContent = Math.max(0, Math.round(net.remote.hp));
         } else {
-          badge.classList.add('hidden');
+          badge.classList.remove('p2-on');
         }
 
         const boss = getActiveBoss();
         if (boss) {
-          bossBarWrap.classList.remove('hidden');
+          bossBarWrap.classList.remove('hidden'); bossBarWrap.classList.add('flex');
           bossNameEl.textContent = boss.enraged ? `${boss.name} (FURIA)` : boss.name;
           const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
           bossHpFillEl.style.width = `${pct}%`;
           bossHpTextEl.textContent = `${Math.max(0, boss.hp)}/${boss.maxHp}`;
         } else {
-          bossBarWrap.classList.add('hidden');
+          bossBarWrap.classList.add('hidden'); bossBarWrap.classList.remove('flex');
         }
       }
 
@@ -1315,6 +1551,23 @@
           }
         });
 
+        // Power-up raro: circa un piano su due ne ha uno solo,
+        // in una stanza a caso (mai la prima, mai sulla scala).
+        if (rooms.length > 1 && rng() < 0.5) {
+          const types = Object.keys(POWERUPS);
+          for (let tries = 0; tries < 24; tries++) {
+            const r = rooms[1 + Math.floor(rng() * (rooms.length - 1))];
+            const ix = r.x + Math.floor(rng() * r.w);
+            const iy = r.y + Math.floor(rng() * r.h);
+            if (state.map[iy][ix] === FLOOR && !(ix === last.cx && iy === last.cy) &&
+                !state.items.some(it => it.x === ix && it.y === iy) &&
+                !state.enemies.some(e => e.x === ix && e.y === iy)) {
+              state.items.push({ x: ix, y: iy, type: types[Math.floor(rng() * types.length)], val: 1 });
+              break;
+            }
+          }
+        }
+
         // Boss ogni 5 piani nella stanza finale (vicino alla scala)
         if (isBossFloor) {
           let bx = last.cx, by = last.cy;
@@ -1431,14 +1684,42 @@
       function isCoopHost() { return isCoop() && net.role === 'host'; }
       function isCoopClient() { return isCoop() && net.role === 'client'; }
 
-      // Oro, inventario, XP e livello sono di squadra: li teniamo
-      // uguali sui due personaggi. HP e olio restano personali.
-      function syncSharedFields(src, dst) {
+      // Solo XP e livello sono di squadra. Oro, pozioni, fiasche
+      // e power-up sono personali: raccogliere una risorsa la da'
+      // a entrambi, ma usarla la scala solo a chi la usa.
+      function syncTeamProgress(src, dst) {
         if (!src || !dst) return;
-        dst.gold = src.gold; dst.potions = src.potions; dst.flasks = src.flasks;
         dst.xp = src.xp; dst.lv = src.lv; dst.nextXp = src.nextXp;
         dst.atkMin = src.atkMin; dst.atkMax = src.atkMax; dst.maxHp = src.maxHp;
         dst.maxOil = src.maxOil;
+      }
+
+      // Economia futura shop cosmetici (shop non ancora attivo):
+      // le skin si devono farmare, quindi prezzi ALTI rispetto
+      // alle monete trovate: base circa 3000, rara circa 10000,
+      // leggendaria circa 20000. Una run tipica fino al piano
+      // -5/-10 rende circa 600-2000 oro a testa; una run profonda
+      // fino al -25 circa 8000. Quindi: skin base dopo qualche
+      // run buona, rara dopo una run profonda o tante run, e
+      // leggendaria solo per chi gioca davvero tanto.
+
+      // Risorsa raccolta in co-op: la ricevono entrambi, ognuno
+      // nel suo inventario personale. Il punteggio oro conta una
+      // volta sola, fuori da qui. Ritorna la definizione se e'
+      // un power-up, cosi' il chiamante puo' scrivere il log.
+      function grantCoopItem(actor, other, it) {
+        const players = other ? [actor, other] : [actor];
+        if (POWERUPS[it.type]) {
+          let def = null;
+          for (const pl of players) def = activatePower(pl, it.type);
+          return def;
+        }
+        for (const pl of players) {
+          if (it.type === 'potion') pl.potions++;
+          else if (it.type === 'oil') pl.flasks++;
+          else pl.gold += it.val;
+        }
+        return null;
       }
 
       // Messaggio di squadra: l'host lo vede subito, l'ospite lo
@@ -1540,7 +1821,7 @@
       // Azione di un giocatore, applicata solo dall'host.
       // who vale 'host' oppure 'client'.
       function applyCoopAction(who, dx, dy) {
-        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
         const actor = who === 'host' ? state.player : net.ally;
         const other = who === 'host' ? net.ally : state.player;
         const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
@@ -1553,7 +1834,7 @@
         const eIdx = state.enemies.findIndex(e => e.x === nx && e.y === ny);
         if (eIdx !== -1) {
           const e = state.enemies[eIdx];
-          const dmg = randInt(actor.atkMin, actor.atkMax);
+          const dmg = playerDamage(actor);
           e.hp -= dmg;
           if (who === 'host') { SFX.hit(); triggerHitFX(false); }
           if (e.hp <= 0) {
@@ -1562,9 +1843,12 @@
             state.score += e.xp * 2;
             if (who === 'host') SFX.kill();
             if (e.isBoss) {
-              actor.gold += 80 + state.floor * 15;
-              actor.potions += 2;
-              actor.flasks += 2;
+              // Ricompensa boss a entrambi, inventari personali.
+              for (const pl of [actor, other]) {
+                pl.gold += 80 + state.floor * 15;
+                pl.potions += 2;
+                pl.flasks += 2;
+              }
               state.score += 300;
               teamLog(e.name + ' sconfitto! La scala si e sbloccata!', '#fde047', 'kill');
             } else {
@@ -1579,7 +1863,7 @@
           } else {
             teamLog(actorTag + ' colpisce ' + e.name + ': ' + dmg + '.', '#4ade80', who === 'client' ? 'hit' : '');
           }
-          syncSharedFields(actor, other);
+          syncTeamProgress(actor, other);
         } else if (state.map[ny][nx] !== WALL) {
           if (who === 'host') SFX.step();
           actor.x = nx; actor.y = ny;
@@ -1587,19 +1871,20 @@
           for (let i = state.items.length - 1; i >= 0; i--) {
             const it = state.items[i];
             if (it.x === actor.x && it.y === actor.y) {
-              if (it.type === 'potion') { actor.potions++; teamLog('Loot squadra: pozione.', '#f87171', 'potion'); }
-              else if (it.type === 'oil') { actor.flasks++; teamLog('Loot squadra: olio.', '#fcd34d', 'oil'); }
-              else { actor.gold += it.val; state.score += it.val; teamLog('Loot squadra: +' + it.val + ' oro.', '#fde047', 'gold'); }
+              const def = grantCoopItem(actor, other, it);
+              if (def) teamLog(actorTag + ': ' + def.name + ' per entrambi! ' + powerLogText(def, true), def.color, 'power');
+              else if (it.type === 'potion') teamLog('Pozione per entrambi.', '#f87171', 'potion');
+              else if (it.type === 'oil') teamLog('Olio per entrambi.', '#fcd34d', 'oil');
+              else { state.score += it.val; teamLog('+' + it.val + ' oro per entrambi.', '#fde047', 'gold'); }
               if (who === 'host') {
-                if (it.type === 'potion') SFX.potion();
+                if (POWERUPS[it.type]) SFX.power();
+                else if (it.type === 'potion') SFX.potion();
                 else if (it.type === 'oil') SFX.oil();
                 else SFX.gold();
               }
               state.items.splice(i, 1);
             }
           }
-          syncSharedFields(actor, other);
-
           for (const b of state.braziers) {
             if (!b.lit && Math.hypot(b.x - actor.x, b.y - actor.y) <= 1.8) {
               b.lit = true;
@@ -1633,10 +1918,10 @@
         if (!checkCoopDeath()) sendCoopSnapshot();
       }
 
-      // Pozione e olio in co-op: inventario di squadra, effetto
-      // personale. Sempre e solo l'host applica.
+      // Pozione e olio in co-op: inventario personale, si scala
+      // solo a chi la usa; all'altro resta. Solo l'host applica.
       function applyCoopUse(who, itemType) {
-        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
         const actor = who === 'host' ? state.player : net.ally;
         const other = who === 'host' ? net.ally : state.player;
         const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
@@ -1653,7 +1938,6 @@
           if (who === 'host') SFX.oil();
           teamLog(actorTag + ': olio. +50.', '#fde4a6', who === 'client' ? 'oil' : '');
         }
-        syncSharedFields(actor, other);
         mirrorAllyRemote();
         computeFOV();
         updateHUD();
@@ -1664,7 +1948,7 @@
       // guarda i due giocatori e sceglie il piu' vicino che
       // riesce a vedere. Attacca al massimo una volta al secondo.
       function coopMonsterTick() {
-        if (!isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
         net.coopTickCount++;
         const diff = getDifficulty(state.floor);
         const players = [
@@ -1683,6 +1967,13 @@
           }
         }
         if (checkCoopDeath()) return;
+
+        for (const pl of players) {
+          for (const def of tickPower(pl.p, 0.5)) {
+            teamLog(def.name + ' di ' + pl.tag + ' finito.', '#737373', '');
+          }
+        }
+        const frozen = players.some(pl => powerLeft(pl.p, 'gelo') > 0);
 
         const actors = state.enemies.slice();
         for (const e of actors) {
@@ -1706,18 +1997,24 @@
             }
           }
 
+          if (frozen && !e.isBoss) continue; // Gelo: nemici fermi, boss immune
           if (e.atkCd > 0) e.atkCd--;
           if (targetDist < 1.5) {
             if (e.atkCd > 0) continue;
             e.atkCd = 2; // prossimo attacco tra circa un secondo
-            const dmg = randInt(e.atkMin, e.atkMax);
+            const dmg = enemyDamage(target.p, randInt(e.atkMin, e.atkMax));
             target.p.hp -= dmg;
             if (e.isBoss && e.pattern === 'frostCross') {
               target.p.oil = Math.max(0, target.p.oil - 6);
             }
-            if (target.who === 'host') { SFX.hurt(); triggerHitFX(true); }
-            teamLog(e.name + ' colpisce ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
-              target.who === 'client' ? 'hurt' : '');
+            if (target.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
+            if (dmg === 0) {
+              teamLog('SHIELD di ' + target.tag + ' blocca ' + e.name + '! Cariche rimaste: ' + powerLeft(target.p, 'scudo') + '.', '#7dd3fc',
+                target.who === 'client' ? 'power' : '');
+            } else {
+              teamLog(e.name + ' colpisce ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
+                target.who === 'client' ? 'hurt' : '');
+            }
             if (checkCoopDeath()) return;
           } else if (targetDist <= (e.isBoss ? 8.0 : 4.8) &&
                      (e.isBoss || lineOfSight(e.x, e.y, target.p.x, target.p.y))) {
@@ -1903,8 +2200,8 @@
 
       function renderRaceBar() {
         const bar = document.getElementById('raceBar');
-        if (!net.paired || !net.goal) { bar.classList.add('hidden'); return; }
-        bar.classList.remove('hidden');
+        if (!net.paired || !net.goal) { bar.classList.add('hidden'); bar.classList.remove('flex'); return; }
+        bar.classList.remove('hidden'); bar.classList.add('flex');
         bar.textContent = '';
         if (net.mode === 'coop') {
           const addC = (txt, color, bold) => {
@@ -1956,7 +2253,7 @@
       }
 
       function step(dx, dy) {
-        if (!state.started || state.over) return;
+        if (paused || !state.started || state.over) return;
         if (isCoop()) {
           // Tempo reale lento: ci si muove liberi, ma con un
           // piccolo cooldown uguale per tutti e due.
@@ -1965,6 +2262,7 @@
           net.lastActionAt = now;
           if (net.role === 'host') applyCoopAction('host', dx, dy);
           else sendNet({ type: 'coop_intent', dx: dx, dy: dy });
+          updateCamera();
           return;
         }
         const p = state.player;
@@ -1977,7 +2275,7 @@
           const eIdx = state.enemies.findIndex(e => e.x === nx && e.y === ny);
           if (eIdx !== -1) {
             const e = state.enemies[eIdx];
-            const dmg = randInt(p.atkMin, p.atkMax);
+            const dmg = playerDamage(p);
             e.hp -= dmg;
             SFX.hit();
             triggerHitFX(false);
@@ -2012,7 +2310,8 @@
             for (let i = state.items.length - 1; i >= 0; i--) {
               const it = state.items[i];
               if (it.x === p.x && it.y === p.y) {
-                if (it.type === 'potion') { p.potions++; SFX.potion(); log('Pozione.', '#f87171'); }
+                if (POWERUPS[it.type]) { const def = activatePower(p, it.type); SFX.power(); log(def.name + '! ' + powerLogText(def, false), def.color); }
+                else if (it.type === 'potion') { p.potions++; SFX.potion(); log('Pozione.', '#f87171'); }
                 else if (it.type === 'oil') { p.flasks++; SFX.oil(); log('Olio.', '#fcd34d'); }
                 else { p.gold += it.val; state.score += it.val; SFX.gold(); log(`+${it.val} oro.`, '#fde047'); }
                 state.items.splice(i, 1);
@@ -2042,6 +2341,7 @@
                 computeFOV();
                 updateHUD();
                 syncPlayerNet(true);
+                updateCamera();
                 return;
               }
             }
@@ -2050,6 +2350,9 @@
           }
         }
         endTurn();
+        // Camera subito sul player, nello stesso passo del
+        // movimento: niente frame con player mosso e camera ferma.
+        updateCamera();
       }
 
       function checkLevelUp(p, other) {
@@ -2060,14 +2363,14 @@
           p.nextXp = Math.round(p.nextXp * 1.4);
           p.maxHp += 15; p.hp = p.maxHp;
           p.atkMin += 2; p.atkMax += 2;
-          if (other) { syncSharedFields(p, other); other.hp = other.maxHp; }
+          if (other) { syncTeamProgress(p, other); other.hp = other.maxHp; }
           if (isCoopHost()) teamLog('Squadra LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup');
           else { SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80'); }
         }
       }
 
       function usePotion() {
-        if (!state.started || state.over) return;
+        if (paused || !state.started || state.over) return;
         if (isCoop()) {
           if (net.role === 'host') applyCoopUse('host', 'potion');
           else sendNet({ type: 'coop_intent', use: 'potion' });
@@ -2082,7 +2385,7 @@
       }
 
       function useOil() {
-        if (!state.started || state.over) return;
+        if (paused || !state.started || state.over) return;
         if (isCoop()) {
           if (net.role === 'host') applyCoopUse('host', 'oil');
           else sendNet({ type: 'coop_intent', use: 'oil' });
@@ -2118,14 +2421,23 @@
             }
           }
           if (hitPlayer) {
-            const dmg = Math.round((boss.atkMax + 3) * 1.4);
+            const baseDmg = Math.round((boss.atkMax + 3) * 1.4);
             for (const v of hitList) {
+              const dmg = enemyDamage(v.p, baseDmg);
               v.p.hp -= dmg;
               if (boss.pattern === 'frostCross') v.p.oil = Math.max(0, v.p.oil - 10);
               if (isCoopHost()) {
-                if (v.who === 'host') { SFX.hurt(); triggerHitFX(true); }
-                teamLog(boss.name + ' travolge ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
-                  v.who === 'client' ? 'hurt' : '');
+                if (v.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
+                if (dmg === 0) {
+                  teamLog('SHIELD di ' + v.tag + ' blocca ' + boss.name + '! Cariche rimaste: ' + powerLeft(v.p, 'scudo') + '.', '#7dd3fc',
+                    v.who === 'client' ? 'power' : '');
+                } else {
+                  teamLog(boss.name + ' travolge ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
+                    v.who === 'client' ? 'hurt' : '');
+                }
+              } else if (dmg === 0) {
+                log(`SHIELD blocca ${boss.name}! Cariche rimaste: ${powerLeft(v.p, 'scudo')}.`, '#7dd3fc');
+                if (boss.pattern === 'frostCross') log('Il gelo drena -10 olio!', '#38bdf8');
               } else {
                 SFX.hurt(); triggerHitFX(true);
                 log(`${boss.name} ti travolge: -${dmg} HP!`, '#ef4444');
@@ -2188,15 +2500,20 @@
         // Iteriamo su una copia così eventuali evocazioni del boss non agiscono nello stesso turno
         const actors = state.enemies.slice();
         for (const e of actors) {
+          if (powerLeft(p, 'gelo') > 0 && !e.isBoss) continue; // Gelo: fermi, boss immune
           if (e.isBoss && processBossTurn(e)) continue;
 
           const dist = Math.hypot(p.x - e.x, p.y - e.y);
           if (dist < 1.5) {
-            const dmg = randInt(e.atkMin, e.atkMax);
+            const dmg = enemyDamage(p, randInt(e.atkMin, e.atkMax));
             p.hp -= dmg;
-            SFX.hurt();
-            triggerHitFX(true);
-            log(`${e.name}: -${dmg} HP.`, '#fb7185');
+            if (dmg === 0) {
+              log(`SHIELD blocca ${e.name}! Cariche rimaste: ${powerLeft(p, 'scudo')}.`, '#7dd3fc');
+            } else {
+              SFX.hurt();
+              triggerHitFX(true);
+              log(`${e.name}: -${dmg} HP.`, '#fb7185');
+            }
             if (e.isBoss && e.pattern === 'frostCross') {
               p.oil = Math.max(0, p.oil - 6);
             }
@@ -2218,6 +2535,8 @@
             }
           }
         }
+
+        for (const def of tickPower(p, 1)) log(def.name + ' finito.', '#737373');
 
         if (p.hp <= 0) {
           p.hp = 0;
@@ -2530,6 +2849,8 @@
       }
 
       function resize() {
+        lastContainerW = container.clientWidth;
+        lastContainerH = container.clientHeight;
         const cw = container.clientWidth - 8;
         const ch = container.clientHeight - 8;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2563,6 +2884,7 @@
         ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        if (state.player) updateCamera();
       }
 
       // Sposta la camera in modo che il player stia al centro,
@@ -2587,6 +2909,11 @@
         time += dt;
 
         const flk = opts.fx ? flicker(time) : 1;
+        // Se il contenitore e' cambiato (schermo intero, barre
+        // boss/power-up comparse, rotazione) ricalcola celle e
+        // vista prima di disegnare: altrimenti il player si
+        // muove ma la camera resta quella vecchia.
+        if (container.clientWidth !== lastContainerW || container.clientHeight !== lastContainerH) resize();
         ctx.fillStyle = '#050507';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -2650,8 +2977,14 @@
           if (!state.visible[it.y][it.x]) continue;
           if (!onScreen(it.x, it.y)) continue;
           const px = screenX(it.x), py = screenY(it.y);
-          ctx.fillStyle = it.type === 'potion' ? '#f87171' : (it.type === 'oil' ? '#fcd34d' : '#fde047');
-          ctx.fillText(it.type === 'potion' ? 'p' : (it.type === 'oil' ? 'o' : '$'), px, py);
+          const pwDef = POWERUPS[it.type];
+          if (pwDef) {
+            ctx.fillStyle = Math.sin(time * 6 + it.x) > 0 ? pwDef.color : '#ffffff';
+            ctx.fillText(pwDef.char, px, py);
+          } else {
+            ctx.fillStyle = it.type === 'potion' ? '#f87171' : (it.type === 'oil' ? '#fcd34d' : '#fde047');
+            ctx.fillText(it.type === 'potion' ? 'h' : (it.type === 'oil' ? 'o' : '$'), px, py);
+          }
         }
 
         // Nemici e Boss
@@ -2674,8 +3007,10 @@
           if (onScreen(net.remote.x, net.remote.y)) ctx.fillText('&', screenX(net.remote.x), screenY(net.remote.y));
         }
 
-        // Giocatore
-        ctx.fillStyle = '#ffffff';
+        // Giocatore (tinto dal power-up attivo piu' forte)
+        ctx.fillStyle = powerLeft(state.player, 'furia') > 0 ? '#f87171'
+          : (powerLeft(state.player, 'scudo') > 0 ? '#7dd3fc'
+          : (powerLeft(state.player, 'gelo') > 0 ? '#a5f3fc' : '#ffffff'));
         ctx.fillText('@', screenX(state.player.x), screenY(state.player.y));
 
         // Neve
@@ -2701,9 +3036,53 @@
         requestAnimationFrame(render);
       }
 
+      // Schermo intero, soprattutto da telefono. Alcuni browser
+      // (Safari su iPhone) non lo permettono per le pagine web:
+      // in quel caso non succede niente e si gioca lo stesso.
+      function isFullscreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+      function requestFullscreen() {
+        const el = document.documentElement;
+        const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!fn) return Promise.reject(new Error('non supportato'));
+        const out = fn.call(el);
+        return out && out.catch ? out : Promise.resolve();
+      }
+      function paintFullscreenBtn() {
+        // Stesso pulsante nel menu principale e nel menu di pausa.
+        ['btnFullscreen', 'btnFullscreenPause'].forEach(id => {
+          const btn = document.getElementById(id);
+          if (btn) btn.textContent = isFullscreen() ? 'ESCI DA SCHERMO INTERO' : 'SCHERMO INTERO';
+        });
+      }
+      function toggleFullscreen(btn) {
+        if (isFullscreen()) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) exit.call(document);
+          return;
+        }
+        requestFullscreen().then(paintFullscreenBtn).catch(() => {
+          if (btn) btn.textContent = 'SCHERMO INTERO NON SUPPORTATO';
+          setTimeout(paintFullscreenBtn, 2500);
+        });
+      }
+      // All'avvio partita da telefono proviamo da soli. Se il
+      // browser dice no (niente tocco dell'utente, iPhone, ecc.)
+      // restiamo zitti: nessun errore a schermo.
+      function tryAutoFullscreen() {
+        const mobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 768;
+        if (!mobile || isFullscreen()) return;
+        requestFullscreen().catch(() => {});
+      }
+      document.addEventListener('fullscreenchange', () => { paintFullscreenBtn(); resize(); });
+      document.addEventListener('webkitfullscreenchange', () => { paintFullscreenBtn(); resize(); });
+
       // forcedSeed arriva dalla lobby multigiocatore: stessa mappa
       // per tutti e due. Senza, seed casuale come sempre.
       function startGame(forcedSeed) {
+        closePause();
+        tryAutoFullscreen();
         runCounted = false;
         raceCounted = false;
         state.started = true;
@@ -2745,7 +3124,7 @@
         net.coopTickCount = 0;
         if (net.mode === 'coop' && net.role === 'host') {
           net.ally = resetPlayer();
-          syncSharedFields(state.player, net.ally);
+          syncTeamProgress(state.player, net.ally);
           placeAllyNearHost();
           startCoopRealtime();
           sendCoopSnapshot();
@@ -2799,12 +3178,41 @@
         disconnectNet();
         startGame();
       });
+      // Pulsanti SCHERMO INTERO nel menu e in pausa: entra o esce.
+      // Se il browser non lo supporta, lo dice sul pulsante stesso.
+      ['btnFullscreen', 'btnFullscreenPause'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', () => toggleFullscreen(btn));
+      });
+      paintFullscreenBtn();
       document.getElementById('btnRestart').addEventListener('click', () => {
         // RIPROVA vale solo da solo: in multiplayer chi muore
         // non puo' respawnare dentro la stessa gara.
         if (net.paired && net.goal) return;
         startGame();
       });
+
+      // Menu di pausa: opzioni (tutorial, musica, FX, PAD, multi)
+      // e uscita al menu principale, fuori dalla barra in alto.
+      function openPause() {
+        if (!state.started || state.over) return;
+        paused = true;
+        const note = document.getElementById('pauseNote');
+        if (isCoopHost()) note.textContent = "Co-op: sei l'host, mostri e azioni sono fermi finche' resti in pausa.";
+        else if (isCoop()) note.textContent = "Co-op: l'host continua a simulare la partita mentre sei in pausa.";
+        else if (net.paired) note.textContent = "Gara: l'altro giocatore continua la sua partita.";
+        else note.textContent = '';
+        pauseOverlay.classList.remove('hidden');
+        pauseOverlay.classList.add('flex');
+      }
+      function closePause() {
+        paused = false;
+        pauseOverlay.classList.add('hidden');
+        pauseOverlay.classList.remove('flex');
+      }
+      document.getElementById('btnPause').addEventListener('click', openPause);
+      document.getElementById('btnResume').addEventListener('click', closePause);
+      pauseOverlay.addEventListener('click', (e) => { if (e.target === pauseOverlay) closePause(); });
 
       // Torna al menu principale. Se una partita e' in corso chiede
       // conferma, cosi' un tocco sbagliato non butta via la run.
@@ -2813,6 +3221,7 @@
         if (state.started && !state.over) {
           if (!window.confirm('Tornare al menu? La partita in corso si perde.')) return;
         }
+        closePause();
         state.started = false;
         state.over = false;
         gameOverOverlay.classList.add('hidden');
@@ -3342,8 +3751,8 @@
         startOverlay.classList.remove('hidden');
       });
 
-      // Tasto Esc: dai crediti torna indietro, in partita e nel
-      // game over torna al menu principale.
+      // Tasto Esc: dai crediti torna indietro, in partita apre e
+      // chiude la pausa, nel game over torna al menu principale.
       window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (!netModal.classList.contains('hidden')) {
@@ -3361,7 +3770,11 @@
           document.getElementById('btnLeaderboardBack').click();
         } else if (!creditsOverlay.classList.contains('hidden')) {
           document.getElementById('btnCreditsBack').click();
-        } else if (state.started || state.over) {
+        } else if (paused) {
+          closePause();
+        } else if (state.started && !state.over) {
+          openPause();
+        } else if (state.over) {
           backToMenu();
         }
       });
@@ -3417,8 +3830,32 @@
         connectRelay(target, 'client');
       });
 
+      // PAD: passo subito al tocco e ripetizione tenendo premuto,
+      // come le zone touch. stopPropagation cosi' il tocco sul pad
+      // non arriva mai alle zone cardinali sotto (niente doppio
+      // passo in direzioni diverse, camera sempre col player).
       document.querySelectorAll('.dpad-btn').forEach(btn => {
-        btn.addEventListener('click', () => step(parseInt(btn.dataset.dx, 10), parseInt(btn.dataset.dy, 10)));
+        let timer = null;
+        const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          stop();
+          const dx = parseInt(btn.dataset.dx, 10), dy = parseInt(btn.dataset.dy, 10);
+          step(dx, dy);
+          if (dx !== 0 || dy !== 0) {
+            timer = setInterval(() => {
+              if (paused || !state.started || state.over) { stop(); return; }
+              step(dx, dy);
+            }, 170);
+          }
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, stop));
+        // Click da tastiera/accessibilita' (detail 0): il click da
+        // tocco e' gia' gestito dal pointerdown, non raddoppiare.
+        btn.addEventListener('click', (e) => {
+          if (e.detail === 0) step(parseInt(btn.dataset.dx, 10), parseInt(btn.dataset.dy, 10));
+        });
       });
 
       // Opzioni: FX e PAD
@@ -3426,9 +3863,9 @@
       const btnPad = document.getElementById('btnPad');
       const dpadEl = document.getElementById('dpad');
       function applyOpts() {
-        btnFx.textContent = opts.fx ? 'FX ON' : 'FX OFF';
+        btnFx.textContent = opts.fx ? 'FX: ON' : 'FX: OFF';
         btnFx.style.opacity = opts.fx ? '1' : '0.6';
-        btnPad.textContent = opts.pad ? 'PAD ON' : 'PAD OFF';
+        btnPad.textContent = opts.pad ? 'PAD: ON' : 'PAD: OFF';
         btnPad.style.opacity = opts.pad ? '1' : '0.6';
         dpadEl.style.display = opts.pad ? '' : 'none';
       }
@@ -3457,8 +3894,11 @@
         container.style.touchAction = 'none';
         container.addEventListener('pointerdown', (e) => {
           if (e.pointerType === 'mouse') return;
-          if (e.target.closest && e.target.closest('.dpad-btn')) return;
-          if (!state.started || state.over || !netModal.classList.contains('hidden')) return;
+          // PAD attivo: ci si muove solo col pad, le zone
+          // cardinali a schermo sono spente.
+          if (opts.pad) return;
+          if (e.target.closest && e.target.closest('#dpad')) return;
+          if (paused || !state.started || state.over || !netModal.classList.contains('hidden')) return;
           e.preventDefault();
           try { container.setPointerCapture(e.pointerId); } catch (err) {}
           stop();
@@ -3466,11 +3906,12 @@
           step(dir[0], dir[1]);
           timer = setInterval(() => {
             if (!dir || (dir[0] === 0 && dir[1] === 0)) return;
-            if (!state.started || state.over) { stop(); return; }
+            if (opts.pad || paused || !state.started || state.over) { stop(); return; }
             step(dir[0], dir[1]);
           }, 170);
         });
         container.addEventListener('pointermove', (e) => {
+          if (opts.pad) { stop(); return; }
           if (dir && e.pointerType !== 'mouse') dir = dirFromEvent(e);
         });
         ['pointerup', 'pointercancel'].forEach(ev => container.addEventListener(ev, stop));
@@ -3480,7 +3921,7 @@
         if (!netModal.classList.contains('hidden')) return;
         if (!accountOverlay.classList.contains('hidden')) return;
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-        if (!state.started || state.over) return;
+        if (paused || !state.started || state.over) return;
         const k = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
         if (k === 'w' || k === 'arrowup') step(0, -1);
@@ -3536,18 +3977,25 @@
         '<p>' + C('#fff', 'Telefono:') + ' tocca a destra, sinistra, sopra o sotto il tuo ' + C('#fff', '@') + ' per muoverti. Tieni premuto per camminare, tocca ' + C('#fff', '@') + ' per attendere.</p>' +
         '<p>' + C('#fff', 'Tastiera:') + ' WASD o frecce per muoverti, Spazio per attendere.</p>' +
         '<p>' + C('#fff', 'Per attaccare') + ' cammina addosso a un nemico.</p>' +
-        '<p class="text-neutral-500">In alto: ? questo tutorial, &#9834; musica, FX effetti (neve, tremolio, flash), PAD frecce su schermo.</p>' },
+        '<p class="text-neutral-500">In alto solo [P] pozione, [O] olio e PAUSA: dalla pausa trovi tutorial, musica, FX (neve, tremolio, flash), PAD (frecce su schermo: con PAD attivo le zone touch sono spente, ci si muove solo col pad), schermo intero, multi e menu principale.</p>' },
+      { t: 'LEGENDA SIMBOLI', h:
+        '<p>' + C('#fff', '@') + ' tu, ' + C('#67e8f9', '&amp;') + ' alleato, ' + C('#94a3b8', '&dagger;') + ' eco, ' + C('#fbbf24', '*') + ' braciere, ' + C('#fde047', '$') + ' oro, ' + C('#67e8f9', '&gt;') + ' scala.</p>' +
+        '<p>' + C('#fff', 'Minuscole = utility:') + ' ' + C('#f87171', 'h') + ' vita, ' + C('#fcd34d', 'o') + ' oil.</p>' +
+        '<p>' + C('#fff', 'MAIUSCOLE = power-up:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze.</p>' +
+        '<p>' + C('#fff', 'Simboli = mostri:') + ' ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo, ' + C('#a5b4fc', '~') + ' Spettro.</p>' +
+        '<p>' + C('#fff', 'Altri alfabeti = boss:') + ' ' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#38bdf8', '音') + ' Eco Sovrano, ' + C('#e879f9', '氷') + ' Cuore di Gelo.</p>' },
       { t: 'LUCE E OLIO', h:
         '<p>' + C('#fcd34d', 'OLIO') + ' cala a ogni turno, e sempre di pi&ugrave; man mano che scendi. Meno olio hai, meno lontano vedi.</p>' +
         '<p>A olio ' + C('#fff', '0') + ' arriva il gelo: perdi HP a ogni turno (di pi&ugrave; dal piano 5).</p>' +
         '<p>' + C('#fcd34d', 'Come recuperarlo:') + '</p>' +
         '<p>&bull; ' + C('#fff', 'O') + ' (o il pulsante [O]) usa una fiaschetta: +50 olio.<br>&bull; Avvicinati a un braciere spento ' + C('#fbbf24', '*') + ': si accende e ti d&agrave; +35 olio e +20 HP. I bracieri accesi illuminano attorno a s&eacute;.</p>' },
       { t: 'NEMICI E OGGETTI', h:
-        '<p>I nemici sono ' + C('#c084fc', 'g') + ' Ombra, ' + C('#67e8f9', 'l') + ' Lupo e ' + C('#a5b4fc', 's') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
+        '<p>I nemici sono ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo e ' + C('#a5b4fc', '~') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
         '<p>Uccidendoli ottieni XP: a ogni livello hai +15 HP e +2 attacco. Possono lasciare pozioni, olio o oro.</p>' +
-        '<p>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' },
+        '<p>&bull; ' + C('#f87171', 'h') + ' vita (pozione), ' + C('#fcd34d', 'o') + ' oil: raccoglili passandoci sopra.<br>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' +
+        '<p>' + C('#fff', 'Power-up rari') + ' (si attivano raccogliendoli, indicatore in alto, diventi del loro colore): ' + C('#f87171', 'R') + ' RAGE danno x2 per 20 turni, ' + C('#7dd3fc', 'S') + ' SHIELD blocca del tutto i prossimi 3 danni nemici (una carica a colpo, niente timer), ' + C('#a5f3fc', 'F') + ' FREEZE nemici fermi per 20 turni (il boss &egrave; immune). In co-op Rage e Freeze durano 20 secondi. In co-op ogni risorsa raccolta (pozione, olio, oro, power-up) va a entrambi, ma l\'inventario e\' personale: usarla la scala solo a chi la usa.</p>' },
       { t: 'BOSS ED ECHI', h:
-        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', 'B') + ' ' + C('#38bdf8', 'W') + ' ' + C('#e879f9', 'K') + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
+        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#38bdf8', '音') + ' Eco Sovrano, ' + C('#e879f9', '氷') + ' Cuore di Gelo' + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
         '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
         '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
         '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
