@@ -1104,7 +1104,7 @@
         }
       }
 
-      // Classifica globale: i primi 10 per punti totali.
+      // Classifica globale: i primi 10 per record di una partita.
       function loadLeaderboard() {
         const box = document.getElementById('leaderboard');
         if (!box) return;
@@ -1113,10 +1113,10 @@
           return;
         }
         box.textContent = 'Loading leaderboard...';
-        // Niente orderBy sul server: cosi' la classifica funziona anche
-        // senza indice e anche se un punteggio e' stato scritto a mano
-        // come testo nella console. Ordiniamo qui, lato client.
-        fbDb.collection('players').get()
+        // Ordina e limita sul server: legge solo 10 documenti invece
+        // di tutti gli account registrati, cosi' le letture Firestore
+        // restano basse anche se i giocatori crescono.
+        fbDb.collection('players').orderBy('bestScore', 'desc').limit(10).get()
           .then(function (snap) {
             box.textContent = '';
             const rows = [];
