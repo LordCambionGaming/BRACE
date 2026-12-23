@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -235,11 +235,11 @@
   <header class="panel border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs z-10 shrink-0">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span class="font-extrabold text-[#fde4a6] tracking-[0.22em] text-sm">BRACE</span>
-      <span class="text-neutral-400">PIANO <strong id="hudFloor" class="text-white">-1</strong></span>
+      <span class="text-neutral-400">FLOOR <strong id="hudFloor" class="text-white">-1</strong></span>
       <span class="text-neutral-400">LVL <strong id="hudLv" class="text-white">1</strong></span>
       <span class="text-red-400 font-semibold">HP <strong id="hudHp" class="text-white">100/100</strong></span>
-      <span class="text-amber-300 font-semibold">OLIO <strong id="hudOil" class="text-white">100</strong></span>
-      <span class="text-yellow-300 font-semibold">ORO <strong id="hudGold" class="text-white">0</strong></span>
+      <span class="text-amber-300 font-semibold">OIL <strong id="hudOil" class="text-white">100</strong></span>
+      <span class="text-yellow-300 font-semibold">GOLD <strong id="hudGold" class="text-white">0</strong></span>
       <span class="text-neutral-400 hidden sm:inline">RECORD <strong id="hudRecord" class="text-[#fde4a6]">0</strong></span>
       <span id="p2Badge" class="text-cyan-300 font-semibold">P2 <strong id="hudP2Hp" class="text-white">100</strong></span>
     </div>
@@ -247,13 +247,13 @@
     <!-- In alto solo i tasti utili in partita: pozione, olio, pausa.
          Tutto il resto sta nel menu di pausa. -->
     <div class="flex items-center gap-1.5 sm:gap-2">
-      <button id="btnPotion" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Bevi pozione (tasto P)">
+      <button id="btnPotion" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Drink potion (P key)">
         [P] <strong id="hudPotions" class="text-white">3</strong>
       </button>
-      <button id="btnOil" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Usa olio (tasto O)">
+      <button id="btnOil" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" title="Use oil (O key)">
         [O] <strong id="hudFlasks" class="text-white">3</strong>
       </button>
-      <button id="btnPause" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold tracking-[0.14em] cursor-pointer" title="Pausa e opzioni (Esc)">&#10073;&#10073; PAUSA</button>
+      <button id="btnPause" class="btn-amber px-3 py-2 rounded-lg text-xs font-bold tracking-[0.14em] cursor-pointer" title="Pause and options (Esc)">&#10073;&#10073; PAUSE</button>
     </div>
   </header>
 
@@ -281,7 +281,7 @@
   <footer class="panel border-t px-3 py-2 z-10 shrink-0 h-[74px] flex flex-col justify-between">
     <div id="logBox" class="log-box overflow-y-auto flex flex-col gap-0.5 text-xs leading-snug"></div>
     <div class="hidden sm:flex items-center justify-between text-[10px] text-neutral-500 pt-1 border-t border-neutral-800/80">
-      <span>WASD / Frecce &bull; Spazio: attendi &bull; P: pozione &bull; O: olio &bull; Esc: pausa</span>
+      <span>WASD / Arrows &bull; Space: wait &bull; P: potion &bull; O: oil &bull; Esc: pause</span>
       <span>ATK <strong id="hudAtk" class="text-neutral-300">12-16</strong></span>
     </div>
   </footer>
@@ -290,31 +290,31 @@
     <!-- d-pad: fuori dal canvas, fixed allo schermo, lo shake non lo muove -->
     <div id="dpad" class="grid grid-cols-3 gap-1.5 md:hidden opacity-90">
       <div></div>
-      <button class="dpad-btn" data-dx="0" data-dy="-1" aria-label="Su">&#9650;</button>
+      <button class="dpad-btn" data-dx="0" data-dy="-1" aria-label="Up">&#9650;</button>
       <div></div>
-      <button class="dpad-btn" data-dx="-1" data-dy="0" aria-label="Sinistra">&#9664;</button>
-      <button class="dpad-btn text-xs" data-dx="0" data-dy="0" aria-label="Attendi">&bull;</button>
-      <button class="dpad-btn" data-dx="1" data-dy="0" aria-label="Destra">&#9654;</button>
+      <button class="dpad-btn" data-dx="-1" data-dy="0" aria-label="Left">&#9664;</button>
+      <button class="dpad-btn text-xs" data-dx="0" data-dy="0" aria-label="Wait">&bull;</button>
+      <button class="dpad-btn" data-dx="1" data-dy="0" aria-label="Right">&#9654;</button>
       <div></div>
-      <button class="dpad-btn" data-dx="0" data-dy="1" aria-label="Giù">&#9660;</button>
+      <button class="dpad-btn" data-dx="0" data-dy="1" aria-label="Down">&#9660;</button>
       <div></div>
     </div>
 
   <!-- pausa: opzioni e uscita, fuori dalla barra in alto -->
   <div id="pauseOverlay" class="fixed inset-0 z-[32] hidden items-center justify-center bg-black/85 p-4">
     <div class="panel border rounded-2xl px-6 py-6 max-w-sm w-full text-center flex flex-col gap-3">
-      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">PAUSA</div>
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">PAUSE</div>
       <div id="pauseNote" class="text-[11px] text-neutral-500 leading-relaxed"></div>
-      <button id="btnResume" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">RIPRENDI</button>
-      <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
-      <button class="js-music-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
-      <button id="btnFx" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Effetti (neve, tremolio, flash)">FX</button>
-      <button id="btnPad" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Mostra/nascondi frecce su schermo">PAD</button>
-      <button id="btnFullscreenPause" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SCHERMO INTERO</button>
+      <button id="btnResume" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">RESUME</button>
+      <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">HOW TO PLAY</button>
+      <button class="js-music-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Music (M key)">&#9834; MUSIC</button>
+      <button id="btnFx" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Effects (snow, shake, flash)">FX</button>
+      <button id="btnPad" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Show/hide on-screen arrows">PAD</button>
+      <button id="btnFullscreenPause" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">FULLSCREEN</button>
       <button id="btnNetToggle" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
         MULTI <span id="netDot" class="inline-block w-2 h-2 rounded-full bg-neutral-500 ml-1 align-middle"></span>
       </button>
-      <button id="btnMenu" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">MENU PRINCIPALE</button>
+      <button id="btnMenu" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">MAIN MENU</button>
     </div>
   </div>
 
@@ -323,62 +323,62 @@
   <div id="netModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/80 p-4">
     <div class="panel border rounded-2xl p-6 max-w-sm w-full flex flex-col gap-4 text-xs">
       <div class="flex items-center justify-between">
-        <span class="font-extrabold tracking-[0.2em] text-[#fde4a6]">MULTIGIOCATORE</span>
+        <span class="font-extrabold tracking-[0.2em] text-[#fde4a6]">MULTIPLAYER</span>
         <button id="btnCloseNet" class="text-neutral-400 hover:text-white cursor-pointer px-2 py-1">✕</button>
       </div>
 
       <!-- passo 1: crea o entra -->
       <div id="netScreenChoice" class="flex flex-col gap-4">
         <div class="flex flex-col gap-1.5">
-          <label class="text-neutral-400">IL TUO NOME IN PARTITA</label>
-          <input id="inputTag" type="text" maxlength="12" placeholder="es. MARCO"
+          <label class="text-neutral-400">YOUR IN-GAME NAME</label>
+          <input id="inputTag" type="text" maxlength="12" placeholder="e.g. MARCO"
             class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2 text-white outline-none focus:border-[#fde4a6]" />
         </div>
         <div class="flex flex-col gap-1.5">
-          <label class="text-neutral-400">MODALITA (la sceglie chi crea la stanza)</label>
-          <button id="btnMode" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">GARA: uno contro l'altro</button>
+          <label class="text-neutral-400">MODE (chosen by the room host)</label>
+          <button id="btnMode" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">RACE: one against the other</button>
         </div>
         <div id="goalRow" class="flex flex-col gap-1.5">
-          <label class="text-neutral-400">OBIETTIVO DELLA GARA (lo sceglie chi crea la stanza)</label>
-          <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: ultimo in piedi vince</button>
+          <label class="text-neutral-400">RACE GOAL (chosen by the room host)</label>
+          <button id="btnGoal" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">ENDLESS: last one standing wins</button>
         </div>
-        <button id="btnHostRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA STANZA</button>
-        <button id="btnShowJoin" class="btn-amber w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer">ENTRA IN STANZA</button>
-        <button id="btnNetBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">INDIETRO</button>
+        <button id="btnHostRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREATE ROOM</button>
+        <button id="btnShowJoin" class="btn-amber w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer">JOIN ROOM</button>
+        <button id="btnNetBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">BACK</button>
       </div>
 
       <!-- passo 2: codice stanza -->
       <div id="netScreenJoin" class="hidden flex-col gap-4">
-        <div class="text-neutral-400">Scrivi il codice che ti ha mandato chi ha creato la stanza.</div>
-        <input id="inputRoomCode" type="text" maxlength="12" placeholder="ES. K7X2"
+        <div class="text-neutral-400">Enter the code the room host sent you.</div>
+        <input id="inputRoomCode" type="text" maxlength="12" placeholder="E.G. K7X2"
           class="w-full bg-[#050507] border border-neutral-700 rounded-lg px-3 py-3 text-white text-center text-base font-bold uppercase outline-none focus:border-[#fde4a6]" />
-        <button id="btnJoinRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">ENTRA</button>
-        <button id="btnJoinBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">INDIETRO</button>
+        <button id="btnJoinRoom" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">JOIN</button>
+        <button id="btnJoinBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-[#fde4a6] hover:text-white">BACK</button>
       </div>
 
       <!-- passo 3: lobby, si parte quando siete pronti tutti e due -->
       <div id="netScreenLobby" class="hidden flex-col gap-4">
         <div class="text-center">
-          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">CODICE STANZA</div>
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">ROOM CODE</div>
           <div id="lobbyCode" class="text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1">····</div>
-          <div class="text-neutral-500 mt-1">Mandalo all'altro giocatore.</div>
-          <div id="lobbyMode" class="text-cyan-300 font-bold mt-1">GARA</div>
+          <div class="text-neutral-500 mt-1">Send it to the other player.</div>
+          <div id="lobbyMode" class="text-cyan-300 font-bold mt-1">RACE</div>
         </div>
         <div class="flex flex-col gap-2 border-y border-neutral-800 py-3">
           <div class="flex justify-between items-center">
-            <span id="lobbyMe" class="text-white font-bold">TU</span>
-            <span id="lobbyMeReady" class="text-neutral-400">non pronto</span>
+            <span id="lobbyMe" class="text-white font-bold">YOU</span>
+            <span id="lobbyMeReady" class="text-neutral-400">not ready</span>
           </div>
           <div class="flex justify-between items-center">
-            <span id="lobbyOther" class="text-cyan-300 font-bold">ALTRO GIOCATORE</span>
-            <span id="lobbyOtherReady" class="text-neutral-400">in attesa...</span>
+            <span id="lobbyOther" class="text-cyan-300 font-bold">OTHER PLAYER</span>
+            <span id="lobbyOtherReady" class="text-neutral-400">waiting...</span>
           </div>
         </div>
         <div id="netStatus" class="text-[11px] text-neutral-300 bg-[#050507] border border-neutral-800 rounded-lg p-2.5 min-h-[42px] text-center">
-          In attesa dell'altro giocatore.
+          Waiting for the other player.
         </div>
-        <button id="btnReady" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">PRONTO</button>
-        <button id="btnLobbyBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">INDIETRO</button>
+        <button id="btnReady" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">READY</button>
+        <button id="btnLobbyBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">BACK</button>
       </div>
     </div>
   </div>
@@ -395,24 +395,24 @@
 </pre>
 
       <div class="text-xs text-neutral-400 tracking-wide">
-        RECORD <strong id="bestScoreStart" class="text-[#fde4a6]">0</strong> &bull; PIANO <strong id="bestFloorStart" class="text-white">-1</strong>
+        RECORD <strong id="bestScoreStart" class="text-[#fde4a6]">0</strong> &bull; FLOOR <strong id="bestFloorStart" class="text-white">-1</strong>
       </div>
-      <div id="accountLine" class="text-[11px] text-neutral-400 tracking-wide -mt-3">Nessun account: accedi per salvare punti e record online.</div>
+      <div id="accountLine" class="text-[11px] text-neutral-400 tracking-wide -mt-3">No account: sign in to save points and records online.</div>
 
       <div class="flex flex-col gap-2.5 w-full">
         <button id="btnStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
-          GIOCA DA SOLO
+          PLAY SOLO
         </button>
         <button id="btnOpenNetStart" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
-          MULTIGIOCATORE
+          MULTIPLAYER
         </button>
-        <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COME SI GIOCA</button>
-        <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Musica (tasto M)">&#9834; MUSICA</button>
+        <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">HOW TO PLAY</button>
+        <button class="js-music-btn btn-amber w-full py-2 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Music (M key)">&#9834; MUSIC</button>
         <button id="btnAccount" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT</button>
-        <button id="btnLeaderboard" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CLASSIFICA</button>
-        <button id="btnShop" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COSMETICI</button>
-        <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITI</button>
-        <button id="btnFullscreen" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SCHERMO INTERO</button>
+        <button id="btnLeaderboard" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">LEADERBOARD</button>
+        <button id="btnShop" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COSMETICS</button>
+        <button id="btnCredits" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CREDITS</button>
+        <button id="btnFullscreen" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">FULLSCREEN</button>
       </div>
     </div>
   </div>
@@ -422,62 +422,62 @@
   <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto" style="max-height:92vh;overflow-y:auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Registrati con nome utente, email vera e password, oppure accedi con Google: punti e record salvati su Firebase e uguali su ogni dispositivo.</div>
-      <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">Nessun account attivo.</div>
-      <input id="accountName" type="text" maxlength="12" placeholder="NOME UTENTE (SOLO REGISTRAZIONE)" autocomplete="username"
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Sign up with a username, a real email and a password, or sign in with Google: points and records saved on Firebase, the same on every device.</div>
+      <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">No active account.</div>
+      <input id="accountName" type="text" maxlength="12" placeholder="USERNAME (SIGN-UP ONLY)" autocomplete="username"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
       <input id="accountEmail" type="email" placeholder="EMAIL" autocomplete="email"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
       <label for="accountPassword" class="text-[10px] text-neutral-500 font-bold tracking-[0.24em] -mb-2">PASSWORD</label>
-      <input id="accountPassword" type="password" minlength="6" placeholder="PASSWORD (ALMENO 6 CARATTERI)" autocomplete="current-password"
+      <input id="accountPassword" type="password" minlength="6" placeholder="PASSWORD (AT LEAST 6 CHARACTERS)" autocomplete="current-password"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
       <div class="flex gap-2">
-        <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREA ACCOUNT</button>
-        <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ACCEDI</button>
+        <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREATE ACCOUNT</button>
+        <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">SIGN IN</button>
       </div>
-      <button id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">PASSWORD DIMENTICATA?</button>
-      <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">ACCEDI CON GOOGLE</button>
-      <button id="btnOldAccount" class="text-[11px] text-neutral-500 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">HAI UN VECCHIO ACCOUNT?</button>
+      <button id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">FORGOT PASSWORD?</button>
+      <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">SIGN IN WITH GOOGLE</button>
+      <button id="btnOldAccount" class="text-[11px] text-neutral-500 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">HAVE AN OLD ACCOUNT?</button>
       <div id="oldAccountBox" class="hidden flex-col gap-2 border border-neutral-800 rounded-xl p-3">
-        <div class="text-[11px] text-neutral-400 leading-relaxed">Vecchio account con nickname e PIN: entra qui, poi colleghi la tua email vera senza perdere punti.</div>
-        <input id="oldAccountName" type="text" maxlength="12" placeholder="NICKNAME VECCHIO ACCOUNT" autocomplete="username"
+        <div class="text-[11px] text-neutral-400 leading-relaxed">Old account with nickname and PIN: sign in here, then link your real email without losing points.</div>
+        <input id="oldAccountName" type="text" maxlength="12" placeholder="OLD ACCOUNT NICKNAME" autocomplete="username"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
-        <input id="oldAccountPin" type="password" placeholder="PIN (O NUOVA PASSWORD SE GIA IMPOSTATA)" autocomplete="current-password"
+        <input id="oldAccountPin" type="password" placeholder="PIN (OR NEW PASSWORD IF ALREADY SET)" autocomplete="current-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <button id="btnOldAccountLogin" class="btn-amber w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">ENTRA COL VECCHIO ACCOUNT</button>
+        <button id="btnOldAccountLogin" class="btn-amber w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">SIGN IN WITH OLD ACCOUNT</button>
       </div>
       <div id="linkEmailBox" class="hidden flex-col gap-2 border border-[#fde4a6]/50 rounded-xl p-3">
-        <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-xs">COLLEGA LA TUA EMAIL</div>
-        <div class="text-[11px] text-neutral-400 leading-relaxed">Sei dentro col vecchio account. Metti email vera e nuova password: ti arriva una email di conferma, clicca il link e poi rientra con la nuova email e la password impostata. Stesso account, stessi punti.</div>
-        <input id="linkEmail" type="email" placeholder="LA TUA EMAIL VERA" autocomplete="email"
+        <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-xs">LINK YOUR EMAIL</div>
+        <div class="text-[11px] text-neutral-400 leading-relaxed">You are in with the old account. Enter a real email and a new password: you will get a confirmation email, click the link, then sign back in with the new email and password. Same account, same points.</div>
+        <input id="linkEmail" type="email" placeholder="YOUR REAL EMAIL" autocomplete="email"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <input id="linkNewPassword" type="password" minlength="6" placeholder="NUOVA PASSWORD (ALMENO 6 CARATTERI)" autocomplete="new-password"
+        <input id="linkNewPassword" type="password" minlength="6" placeholder="NEW PASSWORD (AT LEAST 6 CHARACTERS)" autocomplete="new-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <input id="linkPin" type="password" placeholder="PIN ATTUALE PER CONFERMARE" autocomplete="current-password"
+        <input id="linkPin" type="password" placeholder="CURRENT PIN TO CONFIRM" autocomplete="current-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <button id="btnLinkEmail" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">COLLEGA EMAIL E PASSWORD</button>
+        <button id="btnLinkEmail" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">LINK EMAIL AND PASSWORD</button>
       </div>
-      <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CAMBIA PASSWORD</button>
+      <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CHANGE PASSWORD</button>
       <div id="changePasswordBox" class="hidden flex-col gap-2">
-        <input id="currentPassword" type="password" placeholder="PASSWORD ATTUALE" autocomplete="current-password"
+        <input id="currentPassword" type="password" placeholder="CURRENT PASSWORD" autocomplete="current-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <input id="newPassword" type="password" minlength="6" placeholder="NUOVA PASSWORD (ALMENO 6 CARATTERI)" autocomplete="new-password"
+        <input id="newPassword" type="password" minlength="6" placeholder="NEW PASSWORD (AT LEAST 6 CHARACTERS)" autocomplete="new-password"
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-        <button id="btnConfirmPassword" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CONFERMA NUOVA PASSWORD</button>
+        <button id="btnConfirmPassword" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CONFIRM NEW PASSWORD</button>
       </div>
-      <div id="googlePasswordNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">Sei entrato con Google: la password la gestisce Google, qui non serve cambiarla.</div>
-      <button id="btnLinkGoogle" class="hidden w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">COLLEGA GOOGLE</button>
-      <div id="googleLinkedNote" class="hidden text-[11px] text-emerald-300 leading-relaxed">Google collegato a questo account.</div>
-      <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ESCI DALL'ACCOUNT</button>
-      <button id="btnDeleteAccount" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-red-900 text-red-300 hover:bg-red-950 active:scale-95 transition hidden">ELIMINA ACCOUNT</button>
+      <div id="googlePasswordNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">You signed in with Google: Google manages your password, no need to change it here.</div>
+      <button id="btnLinkGoogle" class="hidden w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">LINK GOOGLE</button>
+      <div id="googleLinkedNote" class="hidden text-[11px] text-emerald-300 leading-relaxed">Google linked to this account.</div>
+      <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SIGN OUT</button>
+      <button id="btnDeleteAccount" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-red-900 text-red-300 hover:bg-red-950 active:scale-95 transition hidden">DELETE ACCOUNT</button>
       <div id="deleteAccountBox" class="hidden flex-col gap-2 border border-red-900 rounded-xl p-3">
-        <div class="text-[11px] text-red-200 leading-relaxed">Elimini account, punti e record per sempre. Non si puo' annullare.</div>
-        <input id="deletePassword" type="password" placeholder="PASSWORD PER CONFERMARE" autocomplete="current-password"
+        <div class="text-[11px] text-red-200 leading-relaxed">This deletes your account, points and records forever. It cannot be undone.</div>
+        <input id="deletePassword" type="password" placeholder="PASSWORD TO CONFIRM" autocomplete="current-password"
           class="bg-[#050507] border border-red-900 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-red-400" />
-        <button id="btnConfirmDelete" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-red-700 text-white hover:bg-red-600 active:scale-95 transition">ELIMINA DEFINITIVAMENTE</button>
+        <button id="btnConfirmDelete" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-red-700 text-white hover:bg-red-600 active:scale-95 transition">DELETE PERMANENTLY</button>
       </div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
-      <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+      <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
     </div>
   </div>
 
@@ -485,9 +485,9 @@
        di una singola partita di ogni giocatore -->
   <div id="leaderboardOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4">
     <div class="panel border rounded-2xl px-8 py-9 max-w-sm w-full text-center flex flex-col items-center gap-6">
-      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">CLASSIFICA</div>
-      <div id="leaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Caricamento classifica...</div>
-      <button id="btnLeaderboardBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">LEADERBOARD</div>
+      <div id="leaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Loading leaderboard...</div>
+      <button id="btnLeaderboardBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
     </div>
   </div>
 
@@ -495,12 +495,12 @@
        accumulate sull'account, prezzi da farmare giocando -->
   <div id="shopOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
-      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">COSMETICI</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Le monete del dungeon si accumulano sull'account a fine partita. Skin, scie e luci sono tre categorie separate: le compri ed equipaggi una per una. La luce colora i blocchi che illumini (default giallognola). In co-op l'altro vede simbolo, scia e luce.</div>
-      <div id="shopCoins" class="text-sm text-yellow-300 font-extrabold tracking-[0.14em]">MONETE: 0</div>
+      <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">COSMETICS</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Dungeon coins build up on your account at the end of each run. Skins, trails and lights are three separate categories: buy and equip them one by one. Light colours the blocks you illuminate (yellowish by default). In co-op the other player sees your symbol, trail and light.</div>
+      <div id="shopCoins" class="text-sm text-yellow-300 font-extrabold tracking-[0.14em]">COINS: 0</div>
       <div id="shopList" class="flex flex-col gap-2 text-left"></div>
       <div id="shopMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
-      <button id="btnShopBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+      <button id="btnShopBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
     </div>
   </div>
 
@@ -516,16 +516,16 @@
 </pre>
       <div class="flex flex-col gap-4 text-xs text-neutral-300">
         <div>
-          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">UN GIOCO DI</div>
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">A GAME BY</div>
           <div class="text-[#fde4a6] font-extrabold tracking-[0.18em] text-base mt-1">LORD CAMBION</div>
         </div>
         <div>
-          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">MUSICA E SUONI</div>
+          <div class="text-neutral-500 tracking-[0.2em] text-[10px]">MUSIC AND SOUNDS</div>
           <div class="text-white font-bold tracking-[0.14em] mt-1">LORD CAMBION</div>
         </div>
         <div class="text-neutral-500 tracking-[0.2em] text-[10px] pt-2 border-t border-neutral-800">&copy; 2026 LORD CAMBION</div>
       </div>
-      <button id="btnCreditsBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">INDIETRO</button>
+      <button id="btnCreditsBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
     </div>
   </div>
 
@@ -535,24 +535,24 @@
       <div id="raceTitle" class="font-extrabold tracking-[0.22em] text-lg"></div>
       <div id="raceSub" class="text-[11px] text-neutral-400"></div>
       <div id="raceRows" class="flex flex-col gap-2 text-xs border-y border-neutral-800 py-4"></div>
-      <button id="btnRaceOk" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">ANCORA</button>
+      <button id="btnRaceOk" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">AGAIN</button>
     </div>
   </div>
 
   <!-- game over -->
   <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4">
     <div class="panel border border-red-500/50 rounded-2xl px-7 py-7 max-w-xs w-full text-center flex flex-col gap-5">
-      <div class="text-red-400 font-extrabold tracking-[0.22em] text-base">SPENTO</div>
+      <div class="text-red-400 font-extrabold tracking-[0.22em] text-base">EXTINGUISHED</div>
 
       <div class="flex flex-col gap-1.5 text-xs text-neutral-300 border-y border-neutral-800 py-4">
-        <div class="flex justify-between"><span>PIANO</span><strong id="goFloor" class="text-white">-1</strong></div>
-        <div class="flex justify-between"><span>ORO</span><strong id="goGold" class="text-yellow-300">0</strong></div>
-        <div class="flex justify-between"><span>PUNTEGGIO</span><strong id="goScore" class="text-emerald-300">0</strong></div>
+        <div class="flex justify-between"><span>FLOOR</span><strong id="goFloor" class="text-white">-1</strong></div>
+        <div class="flex justify-between"><span>GOLD</span><strong id="goGold" class="text-yellow-300">0</strong></div>
+        <div class="flex justify-between"><span>SCORE</span><strong id="goScore" class="text-emerald-300">0</strong></div>
         <div class="flex justify-between pt-1 border-t border-neutral-800/70"><span>RECORD</span><strong id="goBest" class="text-[#fde4a6]">0</strong></div>
       </div>
 
       <button id="btnRestart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
-        RIPROVA
+        TRY AGAIN
       </button>
       <button id="btnMenuOver" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">MENU</button>
     </div>
@@ -563,7 +563,7 @@
       'use strict';
 
       const SAVE_KEY = 'brace_save_v2';
-      const GHOSTS_KEY = 'brace_ghosts_v1';
+      try { localStorage.removeItem('brace_ghosts_v1'); } catch (e) {}
       const ROOM_PREFIX = 'BRACE-';
 
       const MAP_W = 50;
@@ -581,14 +581,15 @@
       // Legenda: minuscole = utility, MAIUSCOLE = power-up,
       // simboli ASCII strani = mostri, altri alfabeti = boss.
       const ENEMIES = [
-        { char: '%', name: 'Ombra',   hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
-        { char: '^', name: 'Lupo',    hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
-        { char: '~', name: 'Spettro', hp: 25, atkMin: 3, atkMax: 4, xp: 35, color: '#a5b4fc', minFloor: 2 }
+        { char: '%', name: 'Shears',   hp: 15, atkMin: 2, atkMax: 3, xp: 20, color: '#c084fc', minFloor: 1 },
+        { char: '^', name: 'Spike',    hp: 20, atkMin: 2, atkMax: 4, xp: 25, color: '#67e8f9', minFloor: 1 },
+        { char: '~', name: 'Serpent', hp: 25, atkMin: 3, atkMax: 4, xp: 35, color: '#a5b4fc', minFloor: 2 }
       ];
 
       const BOSSES = [
-        { char: '炎', name: 'Divoratore di Braci', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
-        { char: '氷', name: 'Cuore di Gelo',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
+        { char: '炎', name: 'Ember Devourer', baseHp: 90,  atkMin: 5, atkMax: 8,  xp: 120, color: '#f97316', pattern: 'slam3x3' },
+        { char: '音', name: 'Echo Sovereign',         baseHp: 140, atkMin: 7, atkMax: 11, xp: 200, color: '#38bdf8', pattern: 'lineDash' },
+        { char: '氷', name: 'Frost Heart',       baseHp: 200, atkMin: 9, atkMax: 14, xp: 320, color: '#e879f9', pattern: 'frostCross' }
       ];
 
       function getDifficulty(floor) {
@@ -790,7 +791,7 @@
       // altri nomi del gioco. Se manca, un nome di riserva.
       function googleProfileName(user) {
         const name = ((user && user.displayName) || '').trim().slice(0, 12).trim();
-        return name.length >= 2 ? name : 'GIOCATORE';
+        return name.length >= 2 ? name : 'PLAYER';
       }
       function isGoogleUser(user) {
         return !!(user && user.providerData && user.providerData.some(function (p) {
@@ -841,7 +842,7 @@
       // di bloccare l'accesso. Esempio: MARIO, MARIO2, MARIO3.
       // Il nome resta lungo al massimo 12 caratteri.
       function uniqueProfileName(name, excludeUid) {
-        const base = (name || 'GIOCATORE').trim().slice(0, 12).trim() || 'GIOCATORE';
+        const base = (name || 'PLAYER').trim().slice(0, 12).trim() || 'PLAYER';
         return fetchTakenNameKeys(excludeUid).then(function (taken) {
           if (!taken[normalizeNameKey(base)]) return base;
           for (let n = 2; n < 1000; n++) {
@@ -908,8 +909,8 @@
             // i punti NON si perdono: restano salvati sul dispositivo
             // e vengono rimandati al prossimo accesso.
             try { localStorage.setItem(pendingKey, JSON.stringify(onlineProfile)); } catch (e) {}
-            accountMsg('Punti non salvati online (' + ((err && err.code) || 'errore') +
-              '): restano sul dispositivo e riprovo al prossimo accesso. Controlla le regole Firestore: serve update sul proprio profilo.', false);
+            accountMsg('Points not saved online (' + ((err && err.code) || 'error') +
+              '): they stay on this device and I will retry at next sign-in. Check the Firestore rules: update on your own profile is required.', false);
             return false;
           });
       }
@@ -948,7 +949,7 @@
           // questo aggiunge un suffisso se serve, senza bloccare
           // l'accesso. La registrazione email controlla prima e
           // blocca, quindi qui il suffisso scatta solo in casi rari.
-          return uniqueProfileName(fallbackName || 'GIOCATORE', user.uid).then(function (uniqueName) {
+          return uniqueProfileName(fallbackName || 'PLAYER', user.uid).then(function (uniqueName) {
             onlineProfile = local
               ? profileFromDoc(uniqueName, local)
               : profileFromDoc(uniqueName, null);
@@ -1065,19 +1066,19 @@
           }
         }
         if (acc) {
-          line.innerHTML = 'ACCOUNT <strong class="text-[#fde4a6]"></strong> &bull; <strong class="text-emerald-300"></strong> PUNTI';
+          line.innerHTML = 'ACCOUNT <strong class="text-[#fde4a6]"></strong> &bull; <strong class="text-emerald-300"></strong> POINTS';
           line.querySelectorAll('strong')[0].textContent = acc.name;
           line.querySelectorAll('strong')[1].textContent = acc.totalPoints;
-          stats.textContent = acc.name + ' \u00b7 ' + acc.totalPoints + ' punti totali \u00b7 record ' +
-            acc.bestScore + ' \u00b7 oro max ' + acc.bestGold + ' \u00b7 piano -' + acc.bestFloor +
-            ' \u00b7 partite ' + acc.games + ' \u00b7 gare vinte ' + acc.wins +
-            ' \u00b7 monete ' + Math.floor(acc.coins || 0);
+          stats.textContent = acc.name + ' \u00b7 ' + acc.totalPoints + ' total points \u00b7 record ' +
+            acc.bestScore + ' \u00b7 max gold ' + acc.bestGold + ' \u00b7 floor -' + acc.bestFloor +
+            ' \u00b7 games ' + acc.games + ' \u00b7 races won ' + acc.wins +
+            ' \u00b7 coins ' + Math.floor(acc.coins || 0);
           document.getElementById('bestScoreStart').textContent = acc.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + acc.bestFloor;
           document.getElementById('hudRecord').textContent = acc.bestScore;
         } else {
-          line.textContent = 'Nessun account: accedi per salvare punti e record online.';
-          stats.textContent = 'Nessun account attivo. Creane uno o accedi.';
+          line.textContent = 'No account: sign in to save points and records online.';
+          stats.textContent = 'No active account. Create one or sign in.';
           const saved = loadSave();
           document.getElementById('bestScoreStart').textContent = saved.bestScore;
           document.getElementById('bestFloorStart').textContent = '-' + saved.bestFloor;
@@ -1090,10 +1091,10 @@
         const box = document.getElementById('leaderboard');
         if (!box) return;
         if (!fbDb) {
-          box.textContent = 'Classifica non disponibile offline. Il gioco da solo funziona lo stesso.';
+          box.textContent = 'Leaderboard unavailable offline. Solo play still works.';
           return;
         }
-        box.textContent = 'Caricamento classifica...';
+        box.textContent = 'Loading leaderboard...';
         // Niente orderBy sul server: cosi' la classifica funziona anche
         // senza indice e anche se un punteggio e' stato scritto a mano
         // come testo nella console. Ordiniamo qui, lato client.
@@ -1106,10 +1107,10 @@
               // In classifica conta il record di una singola partita,
               // non la somma di tutte le partite.
               const pts = Number(d.bestScore);
-              rows.push({ name: d.name || 'GIOCATORE', points: isFinite(pts) ? pts : 0 });
+              rows.push({ name: d.name || 'PLAYER', points: isFinite(pts) ? pts : 0 });
             });
             if (!rows.length) {
-              box.textContent = 'Ancora nessun giocatore in classifica. Sii il primo.';
+              box.textContent = 'No players on the leaderboard yet. Be the first.';
               return;
             }
             rows.sort(function (a, b) { return b.points - a.points; });
@@ -1127,14 +1128,14 @@
             });
           })
           .catch(function (err) {
-            box.textContent = 'Classifica non leggibile: ' + ((err && err.code) || 'errore di rete') + '. Controlla rete e regole Firestore (lettura players).';
+            box.textContent = 'Leaderboard unreadable: ' + ((err && err.code) || 'network error') + '. Check your connection and Firestore rules (players read).';
           });
       }
 
       function readEmailField() {
         const email = (document.getElementById('accountEmail').value || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          accountMsg('Scrivi una email vera, per esempio nome@mail.it.', false);
+          accountMsg('Enter a real email, for example name@mail.com.', false);
           return '';
         }
         return email;
@@ -1145,9 +1146,9 @@
         const email = readEmailField();
         const password = document.getElementById('accountPassword').value || '';
         if (!email) return null;
-        if (forCreate && name.length < 2) { accountMsg('Nome utente troppo corto, almeno 2 lettere.', false); return null; }
-        if (forCreate && password.length < 6) { accountMsg('La password deve avere almeno 6 caratteri.', false); return null; }
-        if (!forCreate && !password) { accountMsg('Scrivi la password.', false); return null; }
+        if (forCreate && name.length < 2) { accountMsg('Username too short, at least 2 letters.', false); return null; }
+        if (forCreate && password.length < 6) { accountMsg('Password must be at least 6 characters.', false); return null; }
+        if (!forCreate && !password) { accountMsg('Enter your password.', false); return null; }
         return { name: name, email: email, password: password, key: email };
       }
 
@@ -1158,24 +1159,6 @@
         document.getElementById('inputTag').value = acc.name;
         document.getElementById('accountPassword').value = '';
         paintAccount();
-      }
-
-      function loadGhosts() {
-        try {
-          const raw = localStorage.getItem(GHOSTS_KEY);
-          return raw ? JSON.parse(raw) : [];
-        } catch (e) {
-          return [];
-        }
-      }
-
-      function saveGhost(ghost) {
-        const list = loadGhosts();
-        list.unshift(ghost);
-        if (list.length > 30) list.length = 30;
-        try {
-          localStorage.setItem(GHOSTS_KEY, JSON.stringify(list));
-        } catch (e) {}
       }
 
       // Opzioni salvate: effetti (neve, tremolio, flash) e d-pad su schermo
@@ -1206,7 +1189,6 @@
         braziers: [],
         items: [],
         enemies: [],
-        ghosts: [],
         snow: [],
         logs: [],
         player: null
@@ -1297,9 +1279,9 @@
       // si vede dagli aloni a cerchi attorno al personaggio,
       // il simbolo non cambia colore.
       const POWERUPS = {
-        power_furia: { key: 'furia', char: 'R', name: 'RAGE', color: '#f87171', dur: 20, desc: 'danno x2' },
-        power_scudo: { key: 'scudo', char: 'S', name: 'SHIELD', color: '#7dd3fc', charges: 3, desc: 'blocca i prossimi 3 danni nemici' },
-        power_gelo:  { key: 'gelo',  char: 'F', name: 'FREEZE',  color: '#a5f3fc', dur: 20, desc: 'nemici fermi (boss immune)' }
+        power_furia: { key: 'furia', char: 'R', name: 'RAGE', color: '#f87171', dur: 20, desc: 'damage x2' },
+        power_scudo: { key: 'scudo', char: 'S', name: 'SHIELD', color: '#7dd3fc', charges: 3, desc: 'blocks the next 3 enemy hits' },
+        power_gelo:  { key: 'gelo',  char: 'F', name: 'FREEZE',  color: '#a5f3fc', dur: 20, desc: 'enemies frozen (boss immune)' }
       };
       function ensurePower(pl) {
         if (!pl.power) pl.power = { furia: 0, scudo: 0, gelo: 0 };
@@ -1337,7 +1319,7 @@
       // co-op; Shield ha le cariche gia' nella descrizione.
       function powerLogText(def, coop) {
         if (def.charges) return def.desc + '.';
-        return def.desc + ' per ' + def.dur + (coop ? 's.' : ' turni.');
+        return def.desc + ' for ' + def.dur + (coop ? 's.' : ' turns.');
       }
       // Scala i timer di amount (1 turno da solo, 0.5s in co-op).
       // Shield non scorre col tempo: si consuma coi colpi.
@@ -1366,41 +1348,41 @@
       // Prezzi da farmare: 3000, 10000, 20000 monete.
       // I power-up restano aloni a cerchi attorno.
       const SKINS = [
-        { id: 'base',     char: '@',       name: 'BASE',   price: 0 },
-        { id: 'veleno',   char: '&',       name: 'ALTER EGO', price: 3000 },
-        { id: 'viola',    char: '\u00b1',  name: 'DUALE',  price: 3000 },
-        { id: 'oro',      char: '\u2605',  name: 'STELLA', price: 10000 },
-        { id: 'sangue',   char: '\u2020',  name: 'CROCE',  price: 10000 },
-        { id: 'ghiaccio', char: '\u00d8',  name: 'ZERO',   price: 20000 }
+        { id: 'base',     char: '@',       name: 'ROOT',   price: 0 },
+        { id: 'veleno',   char: '&',       name: 'FORK', price: 3000 },
+        { id: 'viola',    char: '\u00b1',  name: 'XOR',  price: 3000 },
+        { id: 'oro',      char: '\u2605',  name: 'WILDCARD', price: 10000 },
+        { id: 'sangue',   char: '\u2020',  name: 'TERMINATOR',  price: 10000 },
+        { id: 'ghiaccio', char: '\u00d8',  name: 'NULL',   price: 20000 }
       ];
       const TRAILS = [
-        { id: 'none',     name: 'NESSUNA',  price: 0,     color: null },
-        { id: 'veleno',   name: 'VELENO',   price: 3000,  color: '#4ade80' },
-        { id: 'viola',    name: 'VIOLA',    price: 3000,  color: '#c084fc' },
-        { id: 'oro',      name: 'ORO',      price: 10000, color: '#fbbf24' },
-        { id: 'sangue',   name: 'SANGUE',   price: 10000, color: '#ef4444' },
-        { id: 'ghiaccio', name: 'GHIACCIO', price: 20000, color: '#a5f3fc' }
+        { id: 'none',     name: 'NONE',  price: 0,     color: null },
+        { id: 'veleno',   name: 'ACID',   price: 3000,  color: '#4ade80' },
+        { id: 'viola',    name: 'ULTRAVIOLET',    price: 3000,  color: '#c084fc' },
+        { id: 'oro',      name: 'GOLDEN',      price: 10000, color: '#fbbf24' },
+        { id: 'sangue',   name: 'BLOODCODE',   price: 10000, color: '#ef4444' },
+        { id: 'ghiaccio', name: 'FROSTBYTE', price: 20000, color: '#a5f3fc' }
       ];
       // Ogni luce e' una rampa di 8 tinte, dal buio al pieno:
       // colora muri (#) e pavimento (. :) che illumina.
       const LIGHTS = [
-        { id: 'base',     name: 'GIALLA',   price: 0,     ramp: LIGHT_RAMPS },
-        { id: 'veleno',   name: 'VELENO',   price: 3000,  ramp: ['#0d1510', '#17301d', '#24512d', '#347a3d', '#49a653', '#69c96f', '#a7e8a5', '#f2fff0'] },
-        { id: 'viola',    name: 'VIOLA',    price: 3000,  ramp: ['#130f1c', '#2a1b42', '#452a6d', '#623d99', '#8156c4', '#a678e8', '#d3b3ff', '#faf5ff'] },
-        { id: 'oro',      name: 'AMBRA',    price: 10000, ramp: ['#17100a', '#38200d', '#5e3512', '#8a4f18', '#ba6c1f', '#e8932e', '#ffc46b', '#fff3d6'] },
-        { id: 'sangue',   name: 'SANGUE',   price: 10000, ramp: ['#170b0b', '#381313', '#5e1d1d', '#8a2a2a', '#ba3a3a', '#e85d5d', '#ffa3a3', '#fff1f1'] },
-        { id: 'ghiaccio', name: 'GHIACCIO', price: 20000, ramp: ['#0a1418', '#12303a', '#1b4d5e', '#257084', '#3199ad', '#4fc3d9', '#a5ecf7', '#f0fdff'] }
+        { id: 'base',     name: 'OIL',   price: 0,     ramp: LIGHT_RAMPS },
+        { id: 'veleno',   name: 'ACID',   price: 3000,  ramp: ['#0d1510', '#17301d', '#24512d', '#347a3d', '#49a653', '#69c96f', '#a7e8a5', '#f2fff0'] },
+        { id: 'viola',    name: 'ULTRAVIOLET',    price: 3000,  ramp: ['#130f1c', '#2a1b42', '#452a6d', '#623d99', '#8156c4', '#a678e8', '#d3b3ff', '#faf5ff'] },
+        { id: 'oro',      name: 'AMBER',    price: 10000, ramp: ['#17100a', '#38200d', '#5e3512', '#8a4f18', '#ba6c1f', '#e8932e', '#ffc46b', '#fff3d6'] },
+        { id: 'sangue',   name: 'BLOODCODE',   price: 10000, ramp: ['#170b0b', '#381313', '#5e1d1d', '#8a2a2a', '#ba3a3a', '#e85d5d', '#ffa3a3', '#fff1f1'] },
+        { id: 'ghiaccio', name: 'FROSTBYTE', price: 20000, ramp: ['#0a1418', '#12303a', '#1b4d5e', '#257084', '#3199ad', '#4fc3d9', '#a5ecf7', '#f0fdff'] }
       ];
       const COSMETIC_CATEGORIES = [
         { key: 'skin',  title: 'SKIN',  singular: 'Skin',  items: SKINS,
           ownedField: 'ownedSkins', equippedField: 'equippedSkin',
-          desc: 'Solo il simbolo del personaggio.' },
-        { key: 'trail', title: 'SCIE',  singular: 'Scia',  items: TRAILS,
+          desc: 'Your glyph in the source. One character, your signature.' },
+        { key: 'trail', title: 'TRAILS', singular: 'Trail',  items: TRAILS,
           ownedField: 'ownedTrails', equippedField: 'equippedTrail',
-          desc: 'Polvere pixel dietro mentre cammini.' },
-        { key: 'light', title: 'LUCI',  singular: 'Luce',  items: LIGHTS,
+          desc: 'Pixel dust leaking behind you as you move through the code.' },
+        { key: 'light', title: 'LIGHTS', singular: 'Light',  items: LIGHTS,
           ownedField: 'ownedLights', equippedField: 'equippedLight',
-          desc: 'Colore dei blocchi che illumini. Default giallognola.' }
+          desc: 'Colour of the blocks your light renders. Oil-yellow by default.' }
       ];
       function cosmeticById(items, id) {
         return items.find(k => k.id === id) || items[0];
@@ -1554,7 +1536,7 @@
         const boss = getActiveBoss();
         if (boss) {
           bossBarWrap.classList.remove('hidden'); bossBarWrap.classList.add('flex');
-          bossNameEl.textContent = boss.enraged ? `${boss.name} (FURIA)` : boss.name;
+          bossNameEl.textContent = boss.enraged ? `${boss.name} (ENRAGED)` : boss.name;
           const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
           bossHpFillEl.style.width = `${pct}%`;
           bossHpTextEl.textContent = `${Math.max(0, boss.hp)}/${boss.maxHp}`;
@@ -1590,7 +1572,7 @@
         return {
           x, y,
           char: tpl.char,
-          name: isElite ? `${tpl.name} Ardente` : tpl.name,
+          name: isElite ? `Burning ${tpl.name}` : tpl.name,
           hp,
           maxHp: hp,
           atkMin: tpl.atkMin + diff.enemyAtkBonus + (isElite ? 1 : 0),
@@ -1632,6 +1614,15 @@
               if (dx === 0 && dy === 0) continue;
               tiles.push({ x: boss.x + dx, y: boss.y + dy });
             }
+          }
+        } else if (boss.pattern === 'lineDash') {
+          let dx = Math.sign(player.x - boss.x);
+          let dy = Math.sign(player.y - boss.y);
+          if (Math.abs(player.x - boss.x) >= Math.abs(player.y - boss.y)) dy = 0;
+          else dx = 0;
+          if (dx === 0 && dy === 0) dx = 1;
+          for (let i = 1; i <= 4; i++) {
+            tiles.push({ x: boss.x + dx * i, y: boss.y + dy * i });
           }
         } else if (boss.pattern === 'frostCross') {
           const dirs = boss.enraged
@@ -1773,7 +1764,7 @@
           const boss = createBossForFloor(state.floor, bx, by);
           state.enemies.push(boss);
           SFX.boss();
-          log(`BOSS: ${boss.name}! La scala e' sigillata.`, '#f97316');
+          log(`BOSS: ${boss.name}! The stairs are sealed.`, '#f97316');
         }
 
         // Nomi stabili per nemici, oggetti e bracieri: in co-op
@@ -1791,8 +1782,6 @@
             }
           }
         }
-        // Fantasmi locali sul piano corrente
-        state.ghosts = loadGhosts().filter(g => g.floor === state.floor);
         computeFOV();
       }
 
@@ -2013,8 +2002,6 @@
         if (!deadTag) return false;
         state.over = true;
         SFX.death();
-        const dead = state.player.hp <= 0 ? state.player : net.ally;
-        saveGhost({ x: dead.x, y: dead.y, floor: state.floor, tag: deadTag });
         sendCoopSnapshot();
         sendNet({ type: 'coop_end', tag: deadTag, score: state.score, floor: state.floor });
         showCoopResult({ tag: deadTag, score: state.score });
@@ -2053,9 +2040,9 @@
                 pl.flasks += 2;
               }
               state.score += 300;
-              teamLog(e.name + ' sconfitto! La scala si e sbloccata!', '#fde047', 'kill');
+              teamLog(e.name + ' defeated! The stairs are unsealed!', '#fde047', 'kill');
             } else {
-              teamLog(actorTag + ': ' + e.name + ' eliminata. +' + e.xp + ' XP.', '#fde047', 'kill');
+              teamLog(actorTag + ': ' + e.name + ' eliminated. +' + e.xp + ' XP.', '#fde047', 'kill');
               const drop = Math.random();
               const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
               state.items.push({ x: e.x, y: e.y, type: dropType,
@@ -2064,7 +2051,7 @@
             }
             checkLevelUp(actor, other);
           } else {
-            teamLog(actorTag + ' colpisce ' + e.name + ': ' + dmg + '.', '#4ade80', who === 'client' ? 'hit' : '');
+            teamLog(actorTag + ' hits ' + e.name + ': ' + dmg + '.', '#4ade80', who === 'client' ? 'hit' : '');
           }
           syncTeamProgress(actor, other);
         } else if (state.map[ny][nx] !== WALL) {
@@ -2075,10 +2062,10 @@
             const it = state.items[i];
             if (it.x === actor.x && it.y === actor.y) {
               const def = grantCoopItem(actor, other, it);
-              if (def) teamLog(actorTag + ': ' + def.name + ' per entrambi! ' + powerLogText(def, true), def.color, 'power');
-              else if (it.type === 'potion') teamLog('Pozione per entrambi.', '#f87171', 'potion');
-              else if (it.type === 'oil') teamLog('Olio per entrambi.', '#fcd34d', 'oil');
-              else { state.score += it.val; teamLog('+' + it.val + ' oro per entrambi.', '#fde047', 'gold'); }
+              if (def) teamLog(actorTag + ': ' + def.name + ' for both! ' + powerLogText(def, true), def.color, 'power');
+              else if (it.type === 'potion') teamLog('Potion for both.', '#f87171', 'potion');
+              else if (it.type === 'oil') teamLog('Oil for both.', '#fcd34d', 'oil');
+              else { state.score += it.val; teamLog('+' + it.val + ' gold for both.', '#fde047', 'gold'); }
               if (who === 'host') {
                 if (POWERUPS[it.type]) SFX.power();
                 else if (it.type === 'potion') SFX.potion();
@@ -2095,21 +2082,21 @@
               actor.hp = Math.min(actor.maxHp, actor.hp + 20);
               state.score += 30;
               if (who === 'host') SFX.brazier();
-              teamLog(actorTag + ': braciere acceso. +20 HP, +35 olio.', '#fde4a6', 'brazier');
+              teamLog(actorTag + ': brazier lit. +20 HP, +35 oil.', '#fde4a6', 'brazier');
             }
           }
 
           if (state.map[ny][nx] === STAIRS) {
             const boss = getActiveBoss();
             if (boss) {
-              teamLog('La scala e sigillata da ' + boss.name + '!', '#f97316', '');
+              teamLog('The stairs are sealed by ' + boss.name + '!', '#f97316', '');
             } else {
               state.floor++;
               state.score += 100;
               if (who === 'host') SFX.stairs();
               generateFloor();
               placeAllyNearHost();
-              teamLog('La squadra scende al piano -' + state.floor + '.', '#67e8f9', 'stairs');
+              teamLog('The team descends to floor -' + state.floor + '.', '#67e8f9', 'stairs');
             }
           }
         } else {
@@ -2133,13 +2120,13 @@
           actor.potions--;
           actor.hp = Math.min(actor.maxHp, actor.hp + 40);
           if (who === 'host') SFX.potion();
-          teamLog(actorTag + ': pozione. +40 HP.', '#4ade80', who === 'client' ? 'potion' : '');
+          teamLog(actorTag + ': potion. +40 HP.', '#4ade80', who === 'client' ? 'potion' : '');
         } else {
           if (actor.flasks <= 0) return;
           actor.flasks--;
           actor.oil = Math.min(actor.maxOil, actor.oil + 50);
           if (who === 'host') SFX.oil();
-          teamLog(actorTag + ': olio. +50.', '#fde4a6', who === 'client' ? 'oil' : '');
+          teamLog(actorTag + ': oil. +50.', '#fde4a6', who === 'client' ? 'oil' : '');
         }
         mirrorAllyRemote();
         computeFOV();
@@ -2166,14 +2153,14 @@
             const coldDmg = state.floor >= 5 ? 2 : 1;
             pl.p.hp -= coldDmg;
             if (pl.who === 'host') SFX.cold();
-            teamLog('Gelo su ' + pl.tag + '. -' + coldDmg + ' HP.', '#38bdf8', pl.who === 'client' ? 'cold' : '');
+            teamLog('Frost on ' + pl.tag + '. -' + coldDmg + ' HP.', '#38bdf8', pl.who === 'client' ? 'cold' : '');
           }
         }
         if (checkCoopDeath()) return;
 
         for (const pl of players) {
           for (const def of tickPower(pl.p, 0.5)) {
-            teamLog(def.name + ' di ' + pl.tag + ' finito.', '#737373', '');
+            teamLog(def.name + ' on ' + pl.tag + ' ended.', '#737373', '');
           }
         }
         const frozen = players.some(pl => powerLeft(pl.p, 'gelo') > 0);
@@ -2212,10 +2199,10 @@
             }
             if (target.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
             if (dmg === 0) {
-              teamLog('SHIELD di ' + target.tag + ' blocca ' + e.name + '! Cariche rimaste: ' + powerLeft(target.p, 'scudo') + '.', '#7dd3fc',
+              teamLog('SHIELD on ' + target.tag + ' blocks ' + e.name + '! Charges left: ' + powerLeft(target.p, 'scudo') + '.', '#7dd3fc',
                 target.who === 'client' ? 'power' : '');
             } else {
-              teamLog(e.name + ' colpisce ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
+              teamLog(e.name + ' hits ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
                 target.who === 'client' ? 'hurt' : '');
             }
             if (checkCoopDeath()) return;
@@ -2272,16 +2259,16 @@
         saveStats(teamScore, state.floor, state.player ? state.player.gold : 0, myTag());
         finishRunOnAccount(false);
         const title = document.getElementById('raceTitle');
-        title.textContent = 'SQUADRA CADUTA';
+        title.textContent = 'TEAM DOWN';
         title.style.color = '#f87171';
         document.getElementById('raceSub').textContent =
-          (res.tag || 'Un alleato') + " e' caduto. La partita finisce per tutti e due.";
+          (res.tag || 'An ally') + ' has fallen. The run ends for both of you.';
         const rows = document.getElementById('raceRows');
         rows.textContent = '';
         const row = document.createElement('div');
         row.className = 'flex justify-between gap-3';
         const left = document.createElement('span');
-        left.textContent = 'SQUADRA';
+        left.textContent = 'TEAM';
         left.style.color = '#fde4a6';
         const right = document.createElement('strong');
         right.className = 'text-white';
@@ -2290,12 +2277,12 @@
         rows.appendChild(row);
         const ov = document.getElementById('raceOverlay');
         ov.classList.remove('hidden'); ov.classList.add('flex');
-        log('CO-OP: squadra caduta.', '#f87171');
+        log('CO-OP: team down.', '#f87171');
         updateHUD();
       }
 
       // ===== Gara (versus) =====
-      function goalLabel(g) { return g === 'endless' ? 'ENDLESS' : `PIANO -${g}`; }
+      function goalLabel(g) { return g === 'endless' ? 'ENDLESS' : `FLOOR -${g}`; }
       function raceKey(floor, score) {
         return net.goal === 'endless' ? score : floor * 1000000 + score;
       }
@@ -2367,18 +2354,18 @@
         }
         finishRunOnAccount(res.winner === net.role);
         const title = document.getElementById('raceTitle');
-        const verdict = res.winner === 'draw' ? 'PAREGGIO' : (res.winner === net.role ? 'VITTORIA' : 'SCONFITTA');
+        const verdict = res.winner === 'draw' ? 'DRAW' : (res.winner === net.role ? 'VICTORY' : 'DEFEAT');
         title.textContent = verdict;
-        title.style.color = verdict === 'VITTORIA' ? '#4ade80' : (verdict === 'SCONFITTA' ? '#f87171' : '#fde4a6');
+        title.style.color = verdict === 'VICTORY' ? '#4ade80' : (verdict === 'DEFEAT' ? '#f87171' : '#fde4a6');
         const loserTag = res.winner === 'host' ? res.client.tag : res.host.tag;
         const winnerTag = res.winner === 'host' ? res.host.tag : res.client.tag;
-        let reasonText = `Obiettivo: ${goalLabel(res.goal)}`;
+        let reasonText = `Goal: ${goalLabel(res.goal)}`;
         if (res.reason === 'goal') {
-          reasonText = `${winnerTag} ha raggiunto il piano -${res.goal}.`;
+          reasonText = `${winnerTag} reached floor -${res.goal}.`;
         } else if (res.reason === 'death' && res.winner !== 'draw') {
-          reasonText = `${loserTag} e' caduto. La gara finisce per tutti e due.`;
+          reasonText = `${loserTag} has fallen. The race ends for both of you.`;
         } else if (res.reason === 'draw') {
-          reasonText = 'Caduti tutti e due con gli stessi punti.';
+          reasonText = 'Both fell with the same score.';
         }
         document.getElementById('raceSub').textContent = reasonText;
         const rows = document.getElementById('raceRows');
@@ -2397,7 +2384,7 @@
         });
         const ov = document.getElementById('raceOverlay');
         ov.classList.remove('hidden'); ov.classList.add('flex');
-        log(`GARA: ${verdict}.`, '#fde047');
+        log(`RACE: ${verdict}.`, '#fde047');
         updateHUD();
       }
 
@@ -2417,7 +2404,7 @@
           addC('squadra -' + state.floor + ' \u00b7 ' + state.score + ' pt', '#fde4a6', true);
           const rc = net.remote;
           if (rc && rc.started) addC(String(rc.tag || 'P2').slice(0, 12) + ' HP ' + Math.max(0, Math.round(rc.hp || 0)), remotePlayerColor());
-          else addC("(l'alleato non \u00e8 ancora partito)", '#737373');
+          else addC("(the ally has not started yet)", '#737373');
           return;
         }
         const add = (txt, color, bold) => {
@@ -2426,8 +2413,8 @@
           if (bold) sp.style.fontWeight = '700';
           bar.appendChild(sp);
         };
-        add('GARA', '#fbbf24', true);
-        add(net.goal === 'endless' ? 'ENDLESS: ultimo in piedi vince' : `primo al piano -${net.goal}`, '#a3a3a3');
+        add('RACE', '#fbbf24', true);
+        add(net.goal === 'endless' ? 'ENDLESS: last one standing wins' : `first to floor -${net.goal}`, '#a3a3a3');
         const r = net.remote;
         const rows = [{ name: 'TU', floor: state.floor, score: state.score, me: true }];
         if (r && r.started) rows.push({ name: String(r.tag || 'P2').slice(0, 12), floor: r.floor || 1, score: r.score || 0, dead: !!r.dead });
@@ -2435,7 +2422,7 @@
         rows.forEach((row, i) => {
           add(`${i + 1}\u00b0 ${row.name} -${row.floor} \u00b7 ${row.score} pt${row.dead ? ' \u2020' : ''}`, row.me ? myPlayerColor() : remotePlayerColor(), i === 0);
         });
-        if (!(r && r.started)) add('(l\'altro non \u00e8 ancora partito)', '#737373');
+        if (!(r && r.started)) add('(the other player has not started yet)', '#737373');
       }
 
       function syncPlayerNet(force) {
@@ -2474,7 +2461,7 @@
         const ny = p.y + dy;
 
         if (dx === 0 && dy === 0) {
-          log('Attendi.', '#737373');
+          log('Wait.', '#737373');
         } else if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
           const eIdx = state.enemies.findIndex(e => e.x === nx && e.y === ny);
           if (eIdx !== -1) {
@@ -2489,13 +2476,13 @@
               state.score += e.xp * 2;
               SFX.kill();
               if (e.isBoss) {
-                log(`${e.name} sconfitto! La scala si e' sbloccata!`, '#fde047');
+                log(`${e.name} defeated! The stairs are unsealed!`, '#fde047');
                 p.gold += 80 + state.floor * 15;
                 p.potions += 2;
                 p.flasks += 2;
                 state.score += 300;
               } else {
-                log(`${e.name} eliminata. +${e.xp} XP.`, '#fde047');
+                log(`${e.name} eliminated. +${e.xp} XP.`, '#fde047');
                 const drop = Math.random();
                 const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
                 state.items.push({ x: e.x, y: e.y, type: dropType,
@@ -2504,7 +2491,7 @@
               }
               checkLevelUp();
             } else {
-              log(`Colpisci ${e.name}: ${dmg}.`, '#4ade80');
+              log(`You hit ${e.name}: ${dmg}.`, '#4ade80');
             }
           } else if (state.map[ny][nx] !== WALL) {
             SFX.step();
@@ -2515,9 +2502,9 @@
               const it = state.items[i];
               if (it.x === p.x && it.y === p.y) {
                 if (POWERUPS[it.type]) { const def = activatePower(p, it.type); SFX.power(); log(def.name + '! ' + powerLogText(def, false), def.color); }
-                else if (it.type === 'potion') { p.potions++; SFX.potion(); log('Pozione.', '#f87171'); }
-                else if (it.type === 'oil') { p.flasks++; SFX.oil(); log('Olio.', '#fcd34d'); }
-                else { p.gold += it.val; state.score += it.val; SFX.gold(); log(`+${it.val} oro.`, '#fde047'); }
+                else if (it.type === 'potion') { p.potions++; SFX.potion(); log('Potion.', '#f87171'); }
+                else if (it.type === 'oil') { p.flasks++; SFX.oil(); log('Oil.', '#fcd34d'); }
+                else { p.gold += it.val; state.score += it.val; SFX.gold(); log(`+${it.val} gold.`, '#fde047'); }
                 state.items.splice(i, 1);
               }
             }
@@ -2528,19 +2515,19 @@
                 p.oil = Math.min(p.maxOil, p.oil + 35);
                 p.hp = Math.min(p.maxHp, p.hp + 20);
                 state.score += 30;
-                SFX.brazier(); log('Braciere acceso. +20 HP, +35 olio.', '#fde4a6');
+                SFX.brazier(); log('Brazier lit. +20 HP, +35 oil.', '#fde4a6');
               }
             }
 
             if (state.map[ny][nx] === STAIRS) {
               const boss = getActiveBoss();
               if (boss) {
-                log(`La scala e' sigillata da ${boss.name}!`, '#f97316');
+                log(`The stairs are sealed by ${boss.name}!`, '#f97316');
               } else {
                 state.floor++;
                 SFX.stairs();
                 state.score += 100;
-                log(`Piano -${state.floor}.`, '#67e8f9');
+                log(`Floor -${state.floor}.`, '#67e8f9');
                 generateFloor();
                 computeFOV();
                 updateHUD();
@@ -2568,7 +2555,7 @@
           p.maxHp += 15; p.hp = p.maxHp;
           p.atkMin += 2; p.atkMax += 2;
           if (other) { syncTeamProgress(p, other); other.hp = other.maxHp; }
-          if (isCoopHost()) teamLog('Squadra LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup');
+          if (isCoopHost()) teamLog('Team LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup');
           else { SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80'); }
         }
       }
@@ -2581,10 +2568,10 @@
           return;
         }
         const p = state.player;
-        if (p.potions <= 0) return log('Nessuna pozione.', '#737373');
+        if (p.potions <= 0) return log('No potions.', '#737373');
         p.potions--; SFX.potion();
         p.hp = Math.min(p.maxHp, p.hp + 40);
-        log('Pozione. +40 HP.', '#4ade80');
+        log('Potion. +40 HP.', '#4ade80');
         endTurn();
       }
 
@@ -2596,10 +2583,10 @@
           return;
         }
         const p = state.player;
-        if (p.flasks <= 0) return log('Nessun olio.', '#737373');
+        if (p.flasks <= 0) return log('No oil.', '#737373');
         p.flasks--; SFX.oil();
         p.oil = Math.min(p.maxOil, p.oil + 50);
-        log('Olio. +50.', '#fde4a6');
+        log('Oil. +50.', '#fde4a6');
         endTurn();
       }
 
@@ -2615,12 +2602,12 @@
             : [{ p: p, who: 'host', tag: myTag() }];
           const hitList = victims.filter(v => boss.telegraph.some(t => t.x === v.p.x && t.y === v.p.y));
           const hitPlayer = hitList.length > 0;
-          // Divoratore di Braci spegne i bracieri colpiti
+          // Ember Devourer spegne i bracieri colpiti
           if (boss.pattern === 'slam3x3') {
             for (const b of state.braziers) {
               if (b.lit && boss.telegraph.some(t => t.x === b.x && t.y === b.y)) {
                 b.lit = false;
-                log('Un braciere e\' stato spento!', '#f97316');
+                log('A brazier went out!', '#f97316');
               }
             }
           }
@@ -2633,19 +2620,19 @@
               if (isCoopHost()) {
                 if (v.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
                 if (dmg === 0) {
-                  teamLog('SHIELD di ' + v.tag + ' blocca ' + boss.name + '! Cariche rimaste: ' + powerLeft(v.p, 'scudo') + '.', '#7dd3fc',
+                  teamLog('SHIELD on ' + v.tag + ' blocks ' + boss.name + '! Charges left: ' + powerLeft(v.p, 'scudo') + '.', '#7dd3fc',
                     v.who === 'client' ? 'power' : '');
                 } else {
-                  teamLog(boss.name + ' travolge ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
+                  teamLog(boss.name + ' slams ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
                     v.who === 'client' ? 'hurt' : '');
                 }
               } else if (dmg === 0) {
-                log(`SHIELD blocca ${boss.name}! Cariche rimaste: ${powerLeft(v.p, 'scudo')}.`, '#7dd3fc');
-                if (boss.pattern === 'frostCross') log('Il gelo drena -10 olio!', '#38bdf8');
+                log(`SHIELD blocks ${boss.name}! Charges left: ${powerLeft(v.p, 'scudo')}.`, '#7dd3fc');
+                if (boss.pattern === 'frostCross') log('Frost drains -10 oil!', '#38bdf8');
               } else {
                 SFX.hurt(); triggerHitFX(true);
-                log(`${boss.name} ti travolge: -${dmg} HP!`, '#ef4444');
-                if (boss.pattern === 'frostCross') log('Il gelo drena -10 olio!', '#38bdf8');
+                log(`${boss.name} slams you: -${dmg} HP!`, '#ef4444');
+                if (boss.pattern === 'frostCross') log('Frost drains -10 oil!', '#38bdf8');
               }
             }
           }
@@ -2659,15 +2646,28 @@
           boss.enraged = true;
           boss.cooldown = 1;
           SFX.boss();
-          log(`${boss.name} entra in FURIA!`, '#ef4444');
+          log(`${boss.name} is ENRAGED!`, '#ef4444');
+          if (boss.pattern === 'lineDash') {
+            // Echo Sovereign evoca 2 Shears
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+            let spawned = 0;
+            for (const [dx, dy] of dirs) {
+              if (spawned >= 2) break;
+              const sx = boss.x + dx, sy = boss.y + dy;
+              if (state.map[sy] && state.map[sy][sx] === FLOOR && !isOccupied(sx, sy)) {
+                state.enemies.push(createEnemyInstance(ENEMIES[0], sx, sy, state.floor, Math.random));
+                spawned++;
+              }
+            }
+          }
         }
 
         // 3. Carica attacco speciale se vicino
         const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
         if (boss.cooldown <= 0 && dist <= 6.5) {
           boss.telegraph = computeBossTelegraph(boss, p);
-          if (isCoopHost()) teamLog(boss.name + ' carica un attacco! Spostatevi!', '#fca5a5', 'boss');
-          else log(`${boss.name} carica un attacco! Spostati!`, '#fca5a5');
+          if (isCoopHost()) teamLog(boss.name + ' is charging an attack! Move!', '#fca5a5', 'boss');
+          else log(`${boss.name} is charging an attack! Move!`, '#fca5a5');
           return true;
         }
 
@@ -2685,7 +2685,7 @@
           const coldDmg = state.floor >= 5 ? 2 : 1;
           p.hp -= coldDmg;
           SFX.cold();
-          log(`Gelo. -${coldDmg} HP.`, '#38bdf8');
+          log(`Frost. -${coldDmg} HP.`, '#38bdf8');
         }
 
         // Iteriamo su una copia così eventuali evocazioni del boss non agiscono nello stesso turno
@@ -2699,7 +2699,7 @@
             const dmg = enemyDamage(p, randInt(e.atkMin, e.atkMax));
             p.hp -= dmg;
             if (dmg === 0) {
-              log(`SHIELD blocca ${e.name}! Cariche rimaste: ${powerLeft(p, 'scudo')}.`, '#7dd3fc');
+              log(`SHIELD blocks ${e.name}! Charges left: ${powerLeft(p, 'scudo')}.`, '#7dd3fc');
             } else {
               SFX.hurt();
               triggerHitFX(true);
@@ -2727,22 +2727,20 @@
           }
         }
 
-        for (const def of tickPower(p, 1)) log(def.name + ' finito.', '#737373');
+        for (const def of tickPower(p, 1)) log(def.name + ' ended.', '#737373');
 
         if (p.hp <= 0) {
           p.hp = 0;
           state.over = true; SFX.death();
           const tag = (document.getElementById('inputTag').value || loadSave().tag || 'ERRANTE').toUpperCase();
-          saveGhost({ x: p.x, y: p.y, floor: state.floor, tag });
           const saved = saveStats(state.score, state.floor, p.gold, tag);
           finishRunOnAccount(false);
-          sendNet({ type: 'ghost', x: p.x, y: p.y, floor: state.floor, tag });
 
           if (net.paired && net.goal) {
             // In multiplayer non si respawna e non si abbandona
             // continuando: appena uno muore la partita finisce
             // subito per tutti e due. Niente schermata SPENTO con
-            // RIPROVA, si va diretti al risultato della gara.
+            // TRY AGAIN, si va diretti al risultato della gara.
             // L'host avvisa l'altro con race_end; il client manda
             // il suo stato da morto e l'host chiude anche di la'.
             // I punti sono gia' stati contati una volta sola qui
@@ -2761,7 +2759,7 @@
               });
             }
           } else {
-            // Da solo resta il game over classico con RIPROVA.
+            // Da solo resta il game over classico con TRY AGAIN.
             document.getElementById('goFloor').textContent = `-${state.floor}`;
             document.getElementById('goGold').textContent = p.gold;
             document.getElementById('goScore').textContent = state.score;
@@ -2818,7 +2816,7 @@
           if (state.started && !state.over && state.runSeed !== data.seed) {
             state.runSeed = data.seed;
             generateFloor();
-            log('Mappa sincronizzata con l\'host.', '#67e8f9');
+            log('Map synced with the host.', '#67e8f9');
             updateHUD();
           }
         } else if (data.type === 'hello' || data.type === 'ready') {
@@ -2842,12 +2840,6 @@
           race.done = false;
           closeNet();
           startGame(data.seed);
-        } else if (data.type === 'ghost') {
-          saveGhost({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
-          if (data.floor === state.floor) {
-            state.ghosts.push({ x: data.x, y: data.y, floor: data.floor, tag: data.tag || 'P2' });
-          }
-          log(`Eco: ${data.tag || 'P2'} (-${data.floor}).`, '#94a3b8');
         }
       }
 
@@ -2870,41 +2862,41 @@
         code.textContent = (net.roomCode || '').replace(ROOM_PREFIX, '') || '····';
         const lm = document.getElementById('lobbyMode');
         if (lm) lm.textContent = net.mode === 'coop'
-          ? 'CO-OP: insieme, loot e nemici condivisi'
-          : 'GARA' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'primo al piano -' + net.goal) : '');
-        const roleName = net.role === 'host' ? 'HOST P1' : 'OSPITE P2';
+          ? 'CO-OP: together, shared loot and enemies'
+          : 'RACE' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'first to floor -' + net.goal) : '');
+        const roleName = net.role === 'host' ? 'HOST P1' : 'GUEST P2';
         const lobbyMe = document.getElementById('lobbyMe');
-        lobbyMe.textContent = mySkin().char + ' TU (' + roleName + ')';
+        lobbyMe.textContent = mySkin().char + ' YOU (' + roleName + ')';
         lobbyMe.style.color = playerColor(net.role);
         const meR = document.getElementById('lobbyMeReady');
-        meR.textContent = net.myReady ? 'PRONTO ✓' : 'non pronto';
+        meR.textContent = net.myReady ? 'READY ✓' : 'not ready';
         meR.className = net.myReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
         const lobbyOther = document.getElementById('lobbyOther');
         lobbyOther.textContent = net.paired
-          ? skinById(net.otherSkin).char + ' ' + (net.otherTag || 'ALTRO GIOCATORE') +
-            (net.role === 'client' ? ' (HOST P1)' : ' (OSPITE P2)')
-          : 'ALTRO GIOCATORE';
+          ? skinById(net.otherSkin).char + ' ' + (net.otherTag || 'OTHER PLAYER') +
+            (net.role === 'client' ? ' (HOST P1)' : ' (GUEST P2)')
+          : 'OTHER PLAYER';
         lobbyOther.style.color = remotePlayerColor();
         const otR = document.getElementById('lobbyOtherReady');
         if (!net.paired) {
-          otR.textContent = 'in attesa...';
+          otR.textContent = 'waiting...';
           otR.className = 'text-neutral-400';
         } else {
-          otR.textContent = net.otherReady ? 'PRONTO ✓' : 'non pronto';
+          otR.textContent = net.otherReady ? 'READY ✓' : 'not ready';
           otR.className = net.otherReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
         }
         const btn = document.getElementById('btnReady');
-        btn.textContent = net.myReady ? 'NON SONO PRONTO' : 'PRONTO';
+        btn.textContent = net.myReady ? 'NOT READY' : 'READY';
         if (!net.paired) {
           setNetStatus(net.role === 'host'
-            ? "In attesa dell'altro giocatore. Mandagli il codice qui sopra."
-            : "Connessione alla stanza...", true);
+            ? "Waiting for the other player. Send them the code above."
+            : "Connecting to the room...", true);
         } else if (net.myReady && !net.otherReady) {
-          setNetStatus("Sei pronto. In attesa dell'altro giocatore.", true);
+          setNetStatus("You are ready. Waiting for the other player.", true);
         } else if (!net.myReady && net.otherReady) {
-          setNetStatus("L'altro e' pronto. Premi PRONTO e si parte insieme.", true);
+          setNetStatus("The other player is ready. Press READY and you start together.", true);
         } else if (!net.myReady && !net.otherReady) {
-          setNetStatus('Siete in stanza. Premete PRONTO tutti e due e si parte insieme.', true);
+          setNetStatus('You are in the room. Both press READY and you start together.', true);
         }
       }
 
@@ -2941,7 +2933,7 @@
         const c = net.conn;
         net.conn = null;
         if (c) { try { c.close(); } catch (e) {} }
-        setNetStatus('Offline. Il single-player resta attivo.', false);
+        setNetStatus('Offline. Single-player still works.', false);
         computeFOV();
         updateHUD();
       }
@@ -2949,15 +2941,15 @@
       function connectRelay(room, role) {
         disconnectNet();
         if (RELAY_HOST.startsWith('INSERISCI')) {
-          setNetStatus('Server multiplayer non configurato (manca RELAY_HOST).', false);
+          setNetStatus('Multiplayer server not configured (RELAY_HOST missing).', false);
           return;
         }
-        setNetStatus('Connessione al server...', false);
+        setNetStatus('Connecting to the server...', false);
         let ws;
         try {
           ws = new WebSocket(`wss://${RELAY_HOST}/parties/main/${encodeURIComponent(room)}?role=${role}`);
         } catch (e) {
-          setNetStatus('Impossibile avviare il multiplayer.', false);
+          setNetStatus('Could not start multiplayer.', false);
           return;
         }
         net.conn = ws;
@@ -2975,7 +2967,7 @@
 
         const openTimer = setTimeout(() => {
           if (ws.readyState !== 1 && net.conn === ws) {
-            setNetStatus('Server non raggiungibile. Controlla RELAY_HOST e la rete.', false);
+            setNetStatus('Server unreachable. Check RELAY_HOST and your connection.', false);
             net.conn = null;
             try { ws.close(); } catch (e) {}
           }
@@ -2994,15 +2986,15 @@
           if (!data || !data.type) return;
           if (data.type === '_error') {
             const msgs = {
-              notfound: 'Stanza non trovata: controlla il codice (l\'host deve aver creato la stanza).',
-              busy: 'Codice gia\' in uso: creane un altro.',
-              full: 'Stanza piena.'
+              notfound: 'Room not found: check the code (the host must have created the room).',
+              busy: 'Code already in use: create another one.',
+              full: 'Room full.'
             };
             net.conn = null;
             net.role = null;
             net.paired = false;
             paintLobby();
-            setNetStatus(msgs[data.reason] || 'Errore del server multiplayer.', false);
+            setNetStatus(msgs[data.reason] || 'Multiplayer server error.', false);
             try { ws.close(); } catch (e) {}
           } else if (data.type === '_joined') {
             net.paired = true;
@@ -3019,7 +3011,7 @@
             net.otherReady = false;
             net.otherTag = '';
             paintLobby();
-            setNetStatus(role === 'host' ? `L'altro e' uscito. Codice ancora valido: ${room.replace(ROOM_PREFIX, '')}` : 'L\'host ha lasciato la stanza.', false);
+            setNetStatus(role === 'host' ? `The other player left. Code still valid: ${room.replace(ROOM_PREFIX, '')}` : 'The host left the room.', false);
             computeFOV();
             updateHUD();
           } else {
@@ -3028,7 +3020,7 @@
         };
 
         ws.onerror = () => {
-          if (net.conn === ws) setNetStatus('Errore di rete verso il server multiplayer.', false);
+          if (net.conn === ws) setNetStatus('Network error reaching the multiplayer server.', false);
         };
 
         ws.onclose = () => {
@@ -3037,7 +3029,7 @@
           net.conn = null;
           net.paired = false;
           net.remote = null;
-          setNetStatus('Connessione al server persa.', false);
+          setNetStatus('Connection to the server lost.', false);
           computeFOV();
           updateHUD();
         };
@@ -3171,17 +3163,6 @@
           }
         }
 
-        // Fantasmi / echi
-        for (const g of state.ghosts) {
-          if (!state.explored[g.y] || !state.explored[g.y][g.x]) continue;
-          const alpha = 0.35 + 0.35 * Math.sin(time * 4 + g.x);
-          if (onScreen(g.x, g.y)) {
-            clearCell(g.x, g.y);
-            ctx.fillStyle = `rgba(148, 163, 184, ${alpha.toFixed(2)})`;
-            ctx.fillText('†', screenX(g.x), screenY(g.y));
-          }
-        }
-
         // Bracieri
         for (const b of state.braziers) {
           if (!state.explored[b.y][b.x]) continue;
@@ -3287,7 +3268,7 @@
       function requestFullscreen() {
         const el = document.documentElement;
         const fn = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (!fn) return Promise.reject(new Error('non supportato'));
+        if (!fn) return Promise.reject(new Error('not supported'));
         const out = fn.call(el);
         return out && out.catch ? out : Promise.resolve();
       }
@@ -3295,7 +3276,7 @@
         // Stesso pulsante nel menu principale e nel menu di pausa.
         ['btnFullscreen', 'btnFullscreenPause'].forEach(id => {
           const btn = document.getElementById(id);
-          if (btn) btn.textContent = isFullscreen() ? 'ESCI DA SCHERMO INTERO' : 'SCHERMO INTERO';
+          if (btn) btn.textContent = isFullscreen() ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
         });
       }
       function toggleFullscreen(btn) {
@@ -3305,7 +3286,7 @@
           return;
         }
         requestFullscreen().then(paintFullscreenBtn).catch(() => {
-          if (btn) btn.textContent = 'SCHERMO INTERO NON SUPPORTATO';
+          if (btn) btn.textContent = 'FULLSCREEN NOT SUPPORTED';
           setTimeout(paintFullscreenBtn, 2500);
         });
       }
@@ -3379,7 +3360,7 @@
           net.ally = null;
         }
         updateHUD();
-        log(net.mode === 'coop' ? 'CO-OP tempo reale: mostri ogni mezzo secondo, inseguono il piu vicino. Se uno cade, finisce per tutti e due.' : 'Piano -1.', '#67e8f9');
+        log(net.mode === 'coop' ? 'CO-OP real time: monsters move every half second and chase the nearest player. If one falls, it ends for both.' : 'Floor -1.', '#67e8f9');
         resize();
         syncPlayerNet();
       }
@@ -3390,8 +3371,8 @@
       const btnGoal = document.getElementById('btnGoal');
       function paintGoal() {
         btnGoal.textContent = goalChoice === 'endless'
-          ? 'ENDLESS: ultimo in piedi vince'
-          : `PRIMO AL PIANO -${goalChoice}`;
+          ? 'ENDLESS: last one standing wins'
+          : `FIRST TO FLOOR -${goalChoice}`;
       }
       btnGoal.addEventListener('click', () => {
         goalChoice = GOALS[(GOALS.indexOf(goalChoice) + 1) % GOALS.length];
@@ -3401,8 +3382,8 @@
       const btnMode = document.getElementById('btnMode');
       function paintMode() {
         btnMode.textContent = modeChoice === 'coop'
-          ? 'CO-OP: insieme contro il dungeon'
-          : "GARA: uno contro l'altro";
+          ? 'CO-OP: together against the dungeon'
+          : "RACE: one against the other";
         document.getElementById('goalRow').style.display = modeChoice === 'coop' ? 'none' : '';
       }
       btnMode.addEventListener('click', () => {
@@ -3417,12 +3398,12 @@
         state.started = false;
         startOverlay.classList.remove('hidden');
       });
-      // GIOCA DA SOLO: chiude eventuali stanze e parte subito.
+      // PLAY SOLO: chiude eventuali stanze e parte subito.
       document.getElementById('btnStart').addEventListener('click', () => {
         disconnectNet();
         startGame();
       });
-      // Pulsanti SCHERMO INTERO nel menu e in pausa: entra o esce.
+      // Pulsanti FULLSCREEN nel menu e in pausa: entra o esce.
       // Se il browser non lo supporta, lo dice sul pulsante stesso.
       ['btnFullscreen', 'btnFullscreenPause'].forEach(id => {
         const btn = document.getElementById(id);
@@ -3430,7 +3411,7 @@
       });
       paintFullscreenBtn();
       document.getElementById('btnRestart').addEventListener('click', () => {
-        // RIPROVA vale solo da solo: in multiplayer chi muore
+        // TRY AGAIN vale solo da solo: in multiplayer chi muore
         // non puo' respawnare dentro la stessa gara.
         if (net.paired && net.goal) return;
         startGame();
@@ -3442,9 +3423,9 @@
         if (!state.started || state.over) return;
         paused = true;
         const note = document.getElementById('pauseNote');
-        if (isCoopHost()) note.textContent = "Co-op: sei l'host, mostri e azioni sono fermi finche' resti in pausa.";
-        else if (isCoop()) note.textContent = "Co-op: l'host continua a simulare la partita mentre sei in pausa.";
-        else if (net.paired) note.textContent = "Gara: l'altro giocatore continua la sua partita.";
+        if (isCoopHost()) note.textContent = "Co-op: you are the host, monsters and actions are frozen while you are paused.";
+        else if (isCoop()) note.textContent = "Co-op: the host keeps simulating the game while you are paused.";
+        else if (net.paired) note.textContent = "Race: the other player keeps playing their run.";
         else note.textContent = '';
         pauseOverlay.classList.remove('hidden');
         pauseOverlay.classList.add('flex');
@@ -3463,7 +3444,7 @@
       // Dal game over invece va diretto, la partita e' gia' finita.
       function backToMenu() {
         if (state.started && !state.over) {
-          if (!window.confirm('Tornare al menu? La partita in corso si perde.')) return;
+          if (!window.confirm('Back to the menu? The current run will be lost.')) return;
         }
         closePause();
         state.started = false;
@@ -3499,22 +3480,22 @@
       // sul profilo locale di riserva, cosi' si gioca lo stesso.
       function createLocalAccount(form) {
         const data = loadAccounts();
-        if (data.accounts[form.key]) { accountMsg('Esiste gia un profilo locale con questa email. Premi ACCEDI.', false); return; }
+        if (data.accounts[form.key]) { accountMsg('A local profile with this email already exists. Press SIGN IN.', false); return; }
         const nameKey = normalizeNameKey(form.name);
         const nameUsed = Object.keys(data.accounts).some(function (key) {
           return normalizeNameKey(data.accounts[key].name) === nameKey;
         });
-        if (nameUsed) { accountMsg('Nome utente gia usato. Scegline un altro.', false); return; }
+        if (nameUsed) { accountMsg('Username already taken. Pick another one.', false); return; }
         data.accounts[form.key] = blankProfile(form.name, passwordHash(form.email, form.password));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
-        accountMsg('Offline: profilo locale creato su questo dispositivo.', true);
+        accountMsg('Offline: local profile created on this device.', true);
       }
       function loginLocalAccount(form) {
         const data = loadAccounts();
         const acc = data.accounts[form.key];
-        if (!acc) { accountMsg('Nessun account con questa email. Se e\' nuovo premi CREA ACCOUNT.', false); return false; }
-        if ((acc.passwordHash || acc.pinHash) !== passwordHash(form.email, form.password)) { accountMsg('Password sbagliata.', false); return false; }
+        if (!acc) { accountMsg('No account with this email. If you are new, press CREATE ACCOUNT.', false); return false; }
+        if ((acc.passwordHash || acc.pinHash) !== passwordHash(form.email, form.password)) { accountMsg('Wrong password.', false); return false; }
         activateAccount(form.key, acc);
         return true;
       }
@@ -3534,30 +3515,30 @@
           loadLeaderboard();
           if (created && form.name &&
               normalizeNameKey(form.name) !== normalizeNameKey(onlineProfile.name)) {
-            accountMsg('Nome gia usato da un altro giocatore: il tuo nome in gioco e ' + onlineProfile.name + '.', true);
+            accountMsg('Name already used by another player: your in-game name is ' + onlineProfile.name + '.', true);
           } else {
             accountMsg(created
-              ? 'Account online creato. Buona discesa, ' + onlineProfile.name + '.'
-              : 'Bentornato, ' + onlineProfile.name + '. Punti caricati dal server.', true);
+              ? 'Online account created. Happy descent, ' + onlineProfile.name + '.'
+              : 'Welcome back, ' + onlineProfile.name + '. Points loaded from the server.', true);
           }
         });
       }
       function firebaseErrorText(err) {
         const code = err && err.code ? err.code : '';
-        if (code === 'auth/email-already-in-use') return 'Esiste gia un account con questa email. Premi ACCEDI.';
-        if (code === 'auth/invalid-email') return 'Email non valida. Controllala e riprova.';
-        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Email o password sbagliate. Se avevi un vecchio account nickname e PIN, usa HAI UN VECCHIO ACCOUNT qui sotto.';
-        if (code === 'auth/user-not-found') return 'Nessun account con questa email. Premi CREA ACCOUNT, oppure usa HAI UN VECCHIO ACCOUNT se avevi nickname e PIN.';
-        if (code === 'auth/too-many-requests') return 'Troppi tentativi. Aspetta un minuto e riprova.';
-        if (code === 'auth/operation-not-allowed') return 'Google non attivo in Firebase: Authentication, Metodo di accesso, aggiungi Google, attiva e Salva. Poi riprova.';
-        if (code === 'auth/unauthorized-domain') return 'Dominio non autorizzato: aggiungi lordcambiongaming.github.io in Firebase, Authentication, Impostazioni, Domini autorizzati.';
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'La finestra Google si e chiusa. Riprova e scegli l\'account Google.';
-        if (code === 'auth/account-exists-with-different-credential') return 'Esiste gia un account con questa email ma con un altro metodo di accesso.';
-        if (code === 'auth/credential-already-in-use') return 'Questo account Google e gia collegato a un altro account BRACE. Scegli un account Google non ancora usato nel gioco.';
-        if (code === 'auth/provider-already-linked') return 'Google e gia collegato a questo account.';
-        if (code === 'auth/network-request-failed') return 'Rete non raggiungibile. Controlla la connessione e riprova.';
-        if (code === 'auth/weak-password') return 'La nuova password e troppo debole: almeno 6 caratteri.';
-        if (code === 'auth/requires-recent-login') return 'Per sicurezza devi rientrare nell\'account e riprovare.';
+        if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Press SIGN IN.';
+        if (code === 'auth/invalid-email') return 'Invalid email. Check it and try again.';
+        if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Wrong email or password. If you had an old nickname-and-PIN account, use HAVE AN OLD ACCOUNT below.';
+        if (code === 'auth/user-not-found') return 'No account with this email. Press CREATE ACCOUNT, or use HAVE AN OLD ACCOUNT if you had a nickname and PIN.';
+        if (code === 'auth/too-many-requests') return 'Too many attempts. Wait a minute and try again.';
+        if (code === 'auth/operation-not-allowed') return 'Google is not enabled in Firebase: Authentication, Sign-in method, add Google, enable and Save. Then try again.';
+        if (code === 'auth/unauthorized-domain') return 'Unauthorized domain: add lordcambiongaming.github.io in Firebase, Authentication, Settings, Authorized domains.';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'The Google window closed. Try again and pick your Google account.';
+        if (code === 'auth/account-exists-with-different-credential') return 'An account with this email already exists, but with a different sign-in method.';
+        if (code === 'auth/credential-already-in-use') return 'This Google account is already linked to another BRACE account. Pick a Google account not used in the game yet.';
+        if (code === 'auth/provider-already-linked') return 'Google is already linked to this account.';
+        if (code === 'auth/network-request-failed') return 'Network unreachable. Check your connection and try again.';
+        if (code === 'auth/weak-password') return 'The new password is too weak: at least 6 characters.';
+        if (code === 'auth/requires-recent-login') return 'For security, sign in again and retry.';
         return '';
       }
       document.getElementById('btnAccountCreate').addEventListener('click', () => {
@@ -3567,7 +3548,7 @@
         const btn = document.getElementById('btnAccountCreate');
         btn.disabled = true;
         manualAuth = true;
-        accountMsg('Controllo che il nome utente sia libero...', true);
+        accountMsg('Checking if the username is free...', true);
         let nameChecked = false;
         // Prima il nome: se un altro giocatore lo usa gia',
         // anche con maiuscole o spazi diversi, non si crea nulla.
@@ -3576,10 +3557,10 @@
             nameChecked = true;
             if (taken) {
               manualAuth = false;
-              accountMsg('Nome utente gia usato. Scegline un altro.', false);
+              accountMsg('Username already taken. Pick another one.', false);
               return null;
             }
-            accountMsg('Creo l\'account online...', true);
+            accountMsg('Creating your online account...', true);
             return fbAuth.createUserWithEmailAndPassword(form.email, form.password)
               .then(function (cred) { return cred.user.updateProfile({ displayName: form.name }).catch(function () {}).then(function () { return afterOnlineLogin(cred.user, form, true); }); });
           })
@@ -3590,7 +3571,7 @@
             // Se non riusciamo a controllare il nome sul server,
             // meglio fermarsi che creare un doppione in classifica.
             if (!nameChecked) {
-              accountMsg('Non riesco a controllare il nome utente sul server. Controlla la connessione e riprova.', false);
+              accountMsg('Could not check the username on the server. Check your connection and try again.', false);
               return;
             }
             if (!onlineUser) createLocalAccount(form);
@@ -3600,9 +3581,9 @@
       document.getElementById('btnAccountLogin').addEventListener('click', () => {
         const form = readAccountForm();
         if (!form) return;
-        if (!fbAuth) { if (loginLocalAccount(form)) accountMsg('Bentornato, ' + form.name + '.', true); return; }
+        if (!fbAuth) { if (loginLocalAccount(form)) accountMsg('Welcome back, ' + form.name + '.', true); return; }
         manualAuth = true;
-        accountMsg('Accesso in corso...', true);
+        accountMsg('Signing in...', true);
         fbAuth.signInWithEmailAndPassword(form.email, form.password)
           .then(function (cred) { return afterOnlineLogin(cred.user, form, false); })
           .catch(function (err) {
@@ -3610,7 +3591,7 @@
             const known = firebaseErrorText(err);
             if (known) { accountMsg(known, false); return; }
             if (loginLocalAccount(form)) {
-              accountMsg('Server non raggiungibile: entrato col profilo locale.', true);
+              accountMsg('Server unreachable: signed in with the local profile.', true);
             }
           });
       });
@@ -3623,22 +3604,22 @@
       document.getElementById('btnForgotPassword').addEventListener('click', () => {
         const email = readEmailField();
         if (!email) return;
-        if (!fbAuth) { accountMsg('Recupero password non disponibile offline.', false); return; }
-        accountMsg('Mando l\'email di recupero...', true);
+        if (!fbAuth) { accountMsg('Password recovery unavailable offline.', false); return; }
+        accountMsg('Sending the recovery email...', true);
         fbAuth.sendPasswordResetEmail(email)
-          .then(function () { accountMsg('Email di recupero inviata a ' + email + '. Controlla anche lo spam e scegli una password diversa da quella precedente.', true); })
-          .catch(function (err) { accountMsg(firebaseErrorText(err) || 'Invio non riuscito. Controlla l\'email e riprova.', false); });
+          .then(function () { accountMsg('Recovery email sent to ' + email + '. Check spam too, and choose a password different from the old one.', true); })
+          .catch(function (err) { accountMsg(firebaseErrorText(err) || 'Sending failed. Check the email and try again.', false); });
       });
       // Accesso con Google tramite finestra popup: il
       // reindirizzamento perdeva lo stato iniziale in alcuni
       // browser, il popup no. Al primo accesso il profilo nasce
       // con le statistiche a zero.
       document.getElementById('btnAccountGoogle').addEventListener('click', () => {
-        if (!fbAuth) { accountMsg('Accesso online non disponibile. Usa email e password.', false); return; }
+        if (!fbAuth) { accountMsg('Online sign-in unavailable. Use email and password.', false); return; }
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         manualAuth = true;
-        accountMsg('Apro la finestra Google...', true);
+        accountMsg('Opening the Google window...', true);
         fbAuth.signInWithPopup(provider)
           .then(function (cred) {
             const created = !!(cred.additionalUserInfo && cred.additionalUserInfo.isNewUser);
@@ -3648,38 +3629,38 @@
             manualAuth = false;
             const code = err && err.code ? err.code : '';
             if (code === 'auth/popup-blocked') {
-              accountMsg('Il browser ha bloccato la finestra Google. Consenti le finestre popup per questo sito e riprova.', false);
+              accountMsg('The browser blocked the Google window. Allow popups for this site and try again.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || ('Accesso Google non riuscito (' + (code || 'errore') + '). Riprova.'), false);
+            accountMsg(firebaseErrorText(err) || ('Google sign-in failed (' + (code || 'error') + '). Try again.'), false);
           });
       });
       // Collega Google a un account email e password gia
       // esistente: stesso uid, stessi punti e record. Da quel
       // momento si puo entrare con entrambi i metodi.
       document.getElementById('btnLinkGoogle').addEventListener('click', () => {
-        if (!fbAuth || !onlineUser) { accountMsg('Accedi prima con email e password.', false); return; }
-        if (isGoogleUser(onlineUser)) { accountMsg('Google e gia collegato a questo account.', true); paintAccount(); return; }
-        if (isLegacyUser(onlineUser) || legacyLinkPending) { accountMsg('Collega prima la tua email vera, poi potrai aggiungere Google.', false); return; }
-        if (!hasPasswordUser(onlineUser)) { accountMsg('Accedi prima con email e password per collegare Google.', false); return; }
+        if (!fbAuth || !onlineUser) { accountMsg('Sign in with email and password first.', false); return; }
+        if (isGoogleUser(onlineUser)) { accountMsg('Google is already linked to this account.', true); paintAccount(); return; }
+        if (isLegacyUser(onlineUser) || legacyLinkPending) { accountMsg('Link your real email first, then you can add Google.', false); return; }
+        if (!hasPasswordUser(onlineUser)) { accountMsg('Sign in with email and password first to link Google.', false); return; }
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account', login_hint: onlineUser.email || '' });
         const btn = document.getElementById('btnLinkGoogle');
         btn.disabled = true;
-        accountMsg('Apro la finestra Google per collegarlo...', true);
+        accountMsg('Opening the Google window to link it...', true);
         onlineUser.linkWithPopup(provider)
           .then(function (cred) {
             onlineUser = cred.user;
             paintAccount();
-            accountMsg('Google collegato. Ora puoi accedere anche con Google, stessi punti e record.', true);
+            accountMsg('Google linked. Now you can also sign in with Google, same points and records.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
             if (code === 'auth/popup-blocked') {
-              accountMsg('Il browser ha bloccato la finestra Google. Consenti le finestre popup per questo sito e riprova.', false);
+              accountMsg('The browser blocked the Google window. Allow popups for this site and try again.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || ('Collegamento Google non riuscito (' + (code || 'errore') + '). Riprova.'), false);
+            accountMsg(firebaseErrorText(err) || ('Google linking failed (' + (code || 'error') + '). Try again.'), false);
           })
           .then(function () { btn.disabled = false; });
       });
@@ -3696,20 +3677,20 @@
       document.getElementById('btnOldAccountLogin').addEventListener('click', () => {
         const name = (document.getElementById('oldAccountName').value || '').trim().toUpperCase();
         const pin = document.getElementById('oldAccountPin').value || '';
-        if (name.length < 2) { accountMsg('Scrivi il nickname del vecchio account.', false); return; }
-        if (!pin) { accountMsg('Scrivi il PIN del vecchio account.', false); return; }
-        if (!fbAuth) { accountMsg('Accesso online non disponibile. Controlla la connessione.', false); return; }
+        if (name.length < 2) { accountMsg('Enter the old account nickname.', false); return; }
+        if (!pin) { accountMsg('Enter the old account PIN.', false); return; }
+        if (!fbAuth) { accountMsg('Online sign-in unavailable. Check your connection.', false); return; }
         const emails = legacyEmailCandidates(name);
-        if (!emails.length) { accountMsg('Nickname non valido. Controllalo e riprova.', false); return; }
+        if (!emails.length) { accountMsg('Invalid nickname. Check it and try again.', false); return; }
         const btn = document.getElementById('btnOldAccountLogin');
         btn.disabled = true;
         manualAuth = true;
-        accountMsg('Cerco il vecchio account...', true);
+        accountMsg('Looking up the old account...', true);
         const tryNext = function (i) {
           if (i >= emails.length) {
             manualAuth = false;
             btn.disabled = false;
-            accountMsg('Vecchio account non trovato, oppure PIN sbagliato. Controlla nickname e PIN e riprova.', false);
+            accountMsg('Old account not found, or wrong PIN. Check nickname and PIN and try again.', false);
             return;
           }
           fbAuth.signInWithEmailAndPassword(emails[i], 'brace-' + pin)
@@ -3724,7 +3705,7 @@
               legacyLinkPending = true;
               document.getElementById('oldAccountPin').value = '';
               return afterOnlineLogin(cred.user, { name: name }, false).then(function () {
-                accountMsg('Bentornato, ' + onlineProfile.name + '. Ora collega la tua email vera qui sotto: punti e record restano.', true);
+                accountMsg('Welcome back, ' + onlineProfile.name + '. Now link your real email below: points and records stay.', true);
                 document.getElementById('linkEmail').focus();
               });
             })
@@ -3736,7 +3717,7 @@
               }
               manualAuth = false;
               btn.disabled = false;
-              accountMsg(firebaseErrorText(err) || 'Accesso col vecchio account non riuscito. Riprova.', false);
+              accountMsg(firebaseErrorText(err) || 'Old-account sign-in failed. Try again.', false);
             })
             .then(function () { btn.disabled = false; });
         };
@@ -3745,22 +3726,22 @@
       // Collegamento email vera sul vecchio account: stessa
       // uid e stessi punti, cambia solo come si entra.
       document.getElementById('btnLinkEmail').addEventListener('click', () => {
-        if (!fbAuth || !onlineUser) { accountMsg('Entra prima col vecchio account.', false); return; }
-        if (!isLegacyUser(onlineUser) && !legacyLinkPending) { accountMsg('Questo account ha gia una email vera.', false); return; }
+        if (!fbAuth || !onlineUser) { accountMsg('Sign in with the old account first.', false); return; }
+        if (!isLegacyUser(onlineUser) && !legacyLinkPending) { accountMsg('This account already has a real email.', false); return; }
         const email = (document.getElementById('linkEmail').value || '').trim().toLowerCase();
         const next = document.getElementById('linkNewPassword').value || '';
         const pin = document.getElementById('linkPin').value || '';
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accountMsg('Scrivi una email vera, per esempio nome@mail.it.', false); return; }
-        if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
-        if (!pin) { accountMsg('Scrivi il PIN attuale per confermare.', false); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accountMsg('Enter a real email, for example name@mail.com.', false); return; }
+        if (next.length < 6) { accountMsg('The new password must be at least 6 characters.', false); return; }
+        if (!pin) { accountMsg('Enter your current PIN to confirm.', false); return; }
         if (next === pin || next === 'brace-' + pin) {
-          accountMsg('La nuova password e uguale a quella attuale. Scegline una diversa.', false);
+          accountMsg('The new password is the same as the current one. Choose a different one.', false);
           return;
         }
         const user = onlineUser;
         const btn = document.getElementById('btnLinkEmail');
         btn.disabled = true;
-        accountMsg('Collego la tua email...', true);
+        accountMsg('Linking your email...', true);
         // Ordine giusto: prima Firebase manda la email di
         // conferma alla nuova email, poi si imposta la nuova
         // password. La email cambia davvero solo quando
@@ -3785,23 +3766,23 @@
             document.getElementById('linkNewPassword').value = '';
             document.getElementById('linkPin').value = '';
             paintAccount();
-            accountMsg('Controlla la posta di ' + email + ' (anche lo spam) e clicca il link di conferma. Poi rientra con la nuova email e la password che hai impostato. Punti e record restano.', true);
+            accountMsg('Check the inbox of ' + email + ' (spam too) and click the confirmation link. Then sign back in with the new email and the password you set. Points and records stay.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
             if (code === 'auth/email-already-in-use') {
-              accountMsg('Questa email e gia usata da un altro account. Usa un\'altra email, oppure accedi con quella e lascia stare il vecchio account.', false);
+              accountMsg('This email is already used by another account. Use a different email, or sign in with that one and leave the old account alone.', false);
               return;
             }
             if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-              accountMsg('PIN sbagliato. Niente e cambiato, riprova col PIN giusto.', false);
+              accountMsg('Wrong PIN. Nothing changed, try again with the right PIN.', false);
               return;
             }
             if (verifySent) {
-              accountMsg('La email di conferma e partita verso ' + email + ', ma la nuova password non si e salvata. Clicca il link nella posta, poi rientra e cambiala da CAMBIA PASSWORD.', false);
+              accountMsg('The confirmation email was sent to ' + email + ', but the new password was not saved. Click the link in the email, sign back in and change it from CHANGE PASSWORD.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || 'Collegamento non riuscito. Niente e cambiato, riprova.', false);
+            accountMsg(firebaseErrorText(err) || 'Linking failed. Nothing changed, try again.', false);
           })
           .then(function () { btn.disabled = false; });
       });
@@ -3815,16 +3796,16 @@
         if (open) document.getElementById('currentPassword').focus();
       });
       document.getElementById('btnConfirmPassword').addEventListener('click', () => {
-        if (!fbAuth || !onlineUser) { accountMsg('Accedi prima con email e password.', false); return; }
-        if (!hasPasswordUser(onlineUser)) { accountMsg('Sei entrato con Google: la password la gestisce Google.', false); return; }
+        if (!fbAuth || !onlineUser) { accountMsg('Sign in with email and password first.', false); return; }
+        if (!hasPasswordUser(onlineUser)) { accountMsg('You signed in with Google: Google manages your password.', false); return; }
         const current = document.getElementById('currentPassword').value || '';
         const next = document.getElementById('newPassword').value || '';
-        if (!current) { accountMsg('Scrivi la password attuale.', false); return; }
-        if (next.length < 6) { accountMsg('La nuova password deve avere almeno 6 caratteri.', false); return; }
-        if (next === current) { accountMsg('La nuova password e uguale a quella attuale. Scegline una diversa.', false); return; }
+        if (!current) { accountMsg('Enter your current password.', false); return; }
+        if (next.length < 6) { accountMsg('The new password must be at least 6 characters.', false); return; }
+        if (next === current) { accountMsg('The new password is the same as the current one. Choose a different one.', false); return; }
         const btn = document.getElementById('btnConfirmPassword');
         btn.disabled = true;
-        accountMsg('Cambio password in corso...', true);
+        accountMsg('Changing password...', true);
         const credential = firebase.auth.EmailAuthProvider.credential(
           onlineUser.email, currentPasswordForFirebase(onlineUser, current));
         onlineUser.reauthenticateWithCredential(credential)
@@ -3844,15 +3825,15 @@
             const box = document.getElementById('changePasswordBox');
             box.classList.add('hidden');
             box.classList.remove('flex');
-            accountMsg('Password cambiata. Dalla prossima volta usa la nuova.', true);
+            accountMsg('Password changed. Use the new one from now on.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
             if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-              accountMsg('Password attuale sbagliata.', false);
+              accountMsg('Current password is wrong.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || 'Cambio password non riuscito. Riprova.', false);
+            accountMsg(firebaseErrorText(err) || 'Password change failed. Try again.', false);
           })
           .then(function () { btn.disabled = false; });
       });
@@ -3868,12 +3849,12 @@
         if (open && !isGoogleUser(onlineUser)) pwd.focus();
       });
       document.getElementById('btnConfirmDelete').addEventListener('click', () => {
-        if (!fbAuth || !onlineUser) { accountMsg('Accedi prima per eliminare l\'account.', false); return; }
-        if (!window.confirm('Eliminare davvero account, punti e record per sempre?')) return;
+        if (!fbAuth || !onlineUser) { accountMsg('Sign in first to delete the account.', false); return; }
+        if (!window.confirm('Really delete your account, points and records forever?')) return;
         const user = onlineUser;
         const btn = document.getElementById('btnConfirmDelete');
         btn.disabled = true;
-        accountMsg('Eliminazione in corso...', true);
+        accountMsg('Deleting...', true);
         let reauth;
         if (isGoogleUser(user)) {
           const provider = new firebase.auth.GoogleAuthProvider();
@@ -3883,7 +3864,7 @@
           const password = document.getElementById('deletePassword').value || '';
           if (!password) {
             btn.disabled = false;
-            accountMsg('Scrivi la password per confermare l\'eliminazione.', false);
+            accountMsg('Enter your password to confirm deletion.', false);
             return;
           }
           const credential = firebase.auth.EmailAuthProvider.credential(
@@ -3911,19 +3892,19 @@
             box.classList.remove('flex');
             paintAccount();
             loadLeaderboard();
-            accountMsg('Account eliminato. Punti e record cancellati.', true);
+            accountMsg('Account deleted. Points and records erased.', true);
           })
           .catch(function (err) {
             const code = err && err.code ? err.code : '';
             if (code === 'permission-denied' || code === 'firestore/permission-denied') {
-              accountMsg('Firestore blocca la cancellazione: vanno ripubblicate le regole nuove con delete del proprio profilo.', false);
+              accountMsg('Firestore is blocking deletion: republish the new rules with delete on your own profile.', false);
               return;
             }
             if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-              accountMsg('Password sbagliata. Account non eliminato.', false);
+              accountMsg('Wrong password. Account not deleted.', false);
               return;
             }
-            accountMsg(firebaseErrorText(err) || 'Eliminazione non riuscita. Account non eliminato, riprova.', false);
+            accountMsg(firebaseErrorText(err) || 'Deletion failed. Account not deleted, try again.', false);
           })
           .then(function () { btn.disabled = false; });
       });
@@ -3936,7 +3917,7 @@
           data.current = '';
           storeAccounts(data);
           paintAccount();
-          accountMsg('Uscito. I punti restano salvati sul server.', true);
+          accountMsg('Signed out. Your points stay saved on the server.', true);
         };
         if (fbAuth && onlineUser) fbAuth.signOut().then(done).catch(done);
         else done();
@@ -3957,7 +3938,7 @@
               document.getElementById('inputTag').value = onlineProfile.name;
               paintAccount();
             }).catch(function () {
-              accountMsg('Profilo online non caricato. Controlla rete e regole Firestore.', false);
+              accountMsg('Online profile not loaded. Check your connection and Firestore rules.', false);
             });
           } else if (!user && onlineUser) {
             onlineUser = null;
@@ -4005,7 +3986,7 @@
       function paintShop() {
         const acc = currentAccount();
         const coins = acc ? Math.floor(acc.coins || 0) : 0;
-        document.getElementById('shopCoins').textContent = 'MONETE: ' + coins;
+        document.getElementById('shopCoins').textContent = 'COINS: ' + coins;
         const list = document.getElementById('shopList');
         list.textContent = '';
         COSMETIC_CATEGORIES.forEach(cat => {
@@ -4045,14 +4026,14 @@
             nm.className = 'text-white font-extrabold text-xs tracking-[0.16em]';
             const sub = document.createElement('div');
             sub.textContent = item.price === 0
-              ? (cat.key === 'light' ? 'default giallognola sui blocchi'
-                : cat.key === 'trail' ? 'nessuna scia' : 'simbolo base')
-              : item.price + ' monete';
+              ? (cat.key === 'light' ? 'default oil-yellow on blocks'
+                : cat.key === 'trail' ? 'no trail, clean output' : 'base glyph @')
+              : item.price + ' coins';
             sub.className = 'text-[11px] text-neutral-400';
             mid.appendChild(nm); mid.appendChild(sub);
             const btn = document.createElement('button');
             btn.className = 'btn-amber px-3 py-2 rounded-lg font-extrabold text-[11px] tracking-[0.12em] cursor-pointer';
-            btn.textContent = equipped ? 'IN USO' : (owned ? 'USA' : 'COMPRA');
+            btn.textContent = equipped ? 'EQUIPPED' : (owned ? 'EQUIP' : 'BUY');
             btn.disabled = equipped;
             if (equipped) btn.style.opacity = '0.55';
             btn.addEventListener('click', () => buyOrEquipCosmetic(cat, item));
@@ -4060,17 +4041,17 @@
             list.appendChild(row);
           });
         });
-        if (!acc) shopMsg('Accedi a un account per accumulare monete e comprare cosmetici.', false);
+        if (!acc) shopMsg('Sign in to an account to earn coins and buy cosmetics.', false);
       }
       function buyOrEquipCosmetic(cat, item) {
         const acc = currentAccount();
-        if (!acc) { shopMsg('Prima accedi a un account: monete e cosmetici stanno li.', false); return; }
+        if (!acc) { shopMsg('Sign in to an account first: coins and cosmetics live there.', false); return; }
         if (!Array.isArray(acc[cat.ownedField])) acc[cat.ownedField] = [];
         const owned = item.price === 0 || acc[cat.ownedField].indexOf(item.id) !== -1;
         if (!owned) {
           const coins = Math.floor(acc.coins || 0);
           if (coins < item.price) {
-            shopMsg('Monete insufficienti: hai ' + coins + ', servono ' + item.price + '. Gioca e farma nel dungeon.', false);
+            shopMsg('Not enough coins: you have ' + coins + ', you need ' + item.price + '. Play and farm the dungeon.', false);
             return;
           }
           acc.coins = coins - item.price;
@@ -4082,9 +4063,9 @@
         paintShop();
         paintAccount();
         persistProfile(acc).then(function (ok) {
-          shopMsg(ok ? (owned ? cat.singular + ' equipaggiata: ' + item.name + '.'
-                              : 'Comprata ed equipaggiata: ' + cat.singular.toLowerCase() + ' ' + item.name + '.')
-                     : 'Salvataggio online non riuscito: resta sul dispositivo, riprovo al prossimo accesso. Controlla le regole Firestore per coins, ownedSkins, equippedSkin, ownedTrails, equippedTrail, ownedLights, equippedLight.', !!ok);
+          shopMsg(ok ? (owned ? cat.singular + ' equipped: ' + item.name + '.'
+                              : 'Bought and equipped: ' + cat.singular.toLowerCase() + ' ' + item.name + '.')
+                     : 'Online save failed: it stays on this device, I will retry at next sign-in. Check the Firestore rules for coins, ownedSkins, equippedSkin, ownedTrails, equippedTrail, ownedLights, equippedLight.', !!ok);
           paintShop();
         });
       }
@@ -4325,10 +4306,10 @@
       </div>
       <div id="tutBody" class="text-xs sm:text-sm text-neutral-300 leading-relaxed overflow-y-auto flex flex-col gap-2.5"></div>
       <div class="flex items-center gap-2">
-        <button id="tutPrev" class="btn-amber px-4 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">INDIETRO</button>
-        <button id="tutNext" class="flex-1 py-2.5 rounded-xl font-extrabold text-xs tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">AVANTI</button>
+        <button id="tutPrev" class="btn-amber px-4 py-2.5 rounded-xl font-bold text-xs tracking-[0.14em] cursor-pointer">BACK</button>
+        <button id="tutNext" class="flex-1 py-2.5 rounded-xl font-extrabold text-xs tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">NEXT</button>
       </div>
-      <button id="tutClose" class="text-[11px] text-neutral-500 underline cursor-pointer">Chiudi</button>
+      <button id="tutClose" class="text-[11px] text-neutral-500 underline cursor-pointer">Close</button>
     </div>
   </div>
 
@@ -4337,43 +4318,43 @@
     var KEY = 'brace_tut_seen';
     var C = function (col, t) { return '<strong style="color:' + col + '">' + t + '</strong>'; };
     var pages = [
-      { t: 'OBIETTIVO', h:
-        '<p>Scendi sempre più in profondit&agrave;. Su ogni piano cerca la scala ' + C('#67e8f9', '&gt;') + ' e scendi. Il gioco &egrave; a turni: il mondo si muove solo quando ti muovi tu.</p>' +
-        '<p>' + C('#fff', 'Telefono:') + ' tocca a destra, sinistra, sopra o sotto il tuo ' + C('#fff', '@') + ' per muoverti. Tieni premuto per camminare, tocca ' + C('#fff', '@') + ' per attendere.</p>' +
-        '<p>' + C('#fff', 'Tastiera:') + ' WASD o frecce per muoverti, Spazio per attendere.</p>' +
-        '<p>' + C('#fff', 'Per attaccare') + ' cammina addosso a un nemico.</p>' +
-        '<p class="text-neutral-500">In alto solo [P] pozione, [O] olio e PAUSA: dalla pausa trovi tutorial, musica, FX (neve, tremolio, flash), PAD (frecce su schermo: con PAD attivo le zone touch sono spente, ci si muove solo col pad), schermo intero, multi e menu principale.</p>' },
-      { t: 'LEGENDA SIMBOLI', h:
-        '<p>' + C('#fff', '@') + ' tu in singolo (o il simbolo della tua skin). In multigiocatore ognuno ha il suo simbolo scelto e il colore del ruolo: ' + C('#fde4a6', 'host P1 crema') + ', ' + C('#67e8f9', 'ospite P2 azzurro') + '. ' + C('#94a3b8', '&dagger;') + ' eco, ' + C('#fbbf24', '*') + ' braciere, ' + C('#fde047', '$') + ' oro, ' + C('#67e8f9', '&gt;') + ' scala.</p>' +
-        '<p>' + C('#fff', 'Minuscole = utility:') + ' ' + C('#f87171', 'p') + ' pozione, ' + C('#fcd34d', 'o') + ' oil.</p>' +
-        '<p>' + C('#fff', 'MAIUSCOLE = power-up:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze.</p>' +
-        '<p>' + C('#fff', 'Simboli = mostri:') + ' ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo, ' + C('#a5b4fc', '~') + ' Spettro.</p>' +
-        '<p>' + C('#fff', 'Altri alfabeti = boss:') + ' ' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#e879f9', '氷') + ' Cuore di Gelo.</p>' },
-      { t: 'LUCE E OLIO', h:
-        '<p>' + C('#fcd34d', 'OLIO') + ' cala a ogni turno, e sempre di pi&ugrave; man mano che scendi. Meno olio hai, meno lontano vedi.</p>' +
-        '<p>A olio ' + C('#fff', '0') + ' arriva il gelo: perdi HP a ogni turno (di pi&ugrave; dal piano 5).</p>' +
-        '<p>' + C('#fcd34d', 'Come recuperarlo:') + '</p>' +
-        '<p>&bull; ' + C('#fff', 'O') + ' (o il pulsante [O]) usa una fiaschetta: +50 olio.<br>&bull; Avvicinati a un braciere spento ' + C('#fbbf24', '*') + ': si accende e ti d&agrave; +35 olio e +20 HP. I bracieri accesi illuminano attorno a s&eacute;.</p>' },
-      { t: 'COSMETICI', h:
-        '<p>Dal menu, ' + C('#fff', 'COSMETICI') + ': paghi con le monete del dungeon accumulate sull&apos;account a fine partita. Tre categorie separate, ognuna si compra ed equipaggia da sola.</p>' +
-        '<p>&bull; ' + C('#fff', 'SKIN') + ': solo il simbolo al posto di ' + C('#fff', '@') + '.<br>&bull; ' + C('#fff', 'SCIE') + ': polvere pixel dietro mentre cammini.<br>&bull; ' + C('#fff', 'LUCI') + ': colore dei blocchi che illumini; di default &egrave; giallognola, come la luce dell&apos;olio.</p>' +
-        '<p class="text-neutral-500">In multigiocatore ognuno si vede col simbolo scelto e col colore del ruolo (host P1 crema, ospite P2 azzurro); l&apos;altro vede anche la tua scia e i blocchi illuminati dalla tua luce. I prezzi sono da farmare giocando.</p>' },
-      { t: 'NEMICI E OGGETTI', h:
-        '<p>I nemici sono ' + C('#c084fc', '%') + ' Ombra, ' + C('#67e8f9', '^') + ' Lupo e ' + C('#a5b4fc', '~') + ' Spettro (dal piano 2). Scendendo ne compaiono di pi&ugrave; e anche versioni &eacute;lite, pi&ugrave; forti.</p>' +
-        '<p>Uccidendoli ottieni XP: a ogni livello hai +15 HP e +2 attacco. Possono lasciare pozioni, olio o oro.</p>' +
-        '<p>&bull; ' + C('#f87171', 'p') + ' pozione, ' + C('#fcd34d', 'o') + ' oil: raccoglili passandoci sopra.<br>&bull; ' + C('#fff', 'P') + ' (o [P]) beve una pozione: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' oro: aumenta il punteggio.</p>' +
-        '<p>' + C('#fff', 'Power-up rari') + ' (si attivano raccogliendoli, indicatore in alto, aloni a cerchi attorno a te: rosso Rage, blu Shield, ghiaccio Freeze): ' + C('#f87171', 'R') + ' RAGE danno x2 per 20 turni, ' + C('#7dd3fc', 'S') + ' SHIELD blocca del tutto i prossimi 3 danni nemici (una carica a colpo, niente timer), ' + C('#a5f3fc', 'F') + ' FREEZE nemici fermi per 20 turni (il boss &egrave; immune). In co-op Rage e Freeze durano 20 secondi. In co-op ogni risorsa raccolta (pozione, olio, oro, power-up) va a entrambi, ma l\'inventario e\' personale: usarla la scala solo a chi la usa.</p>' },
-      { t: 'BOSS ED ECHI', h:
-        '<p>Ogni 5 piani c&apos;&egrave; un boss (' + C('#fb923c', '炎') + ' Divoratore di Braci, ' + C('#e879f9', '氷') + ' Cuore di Gelo' + ') vicino alla scala, che resta ' + C('#fff', 'sigillata') + ' finch&eacute; non lo sconfiggi. La sua barra vita compare in alto.</p>' +
-        '<p>Il boss <b>segnala le caselle</b> dove colpir&agrave;: al turno dopo colpisce davvero, quindi spostati. A met&agrave; vita va in furia.</p>' +
-        '<p>Sconfitto, d&agrave; oro, +2 pozioni e +2 olio.</p>' +
-        '<p>L&apos;eco ' + C('#94a3b8', '&dagger;') + ' segna il punto in cui &egrave; caduto un giocatore su quel piano.</p>' },
-      { t: 'MULTIPLAYER E GARA', h:
-        '<p>Dal menu premi ' + C('#fff', 'MULTIGIOCATORE') + '. Uno preme ' + C('#fff', 'CREA STANZA') + ' e manda il codice (tipo K7X2); l&apos;altro preme ' + C('#fff', 'ENTRA IN STANZA') + ' e lo scrive. In lobby premete ' + C('#fff', 'PRONTO') + ' tutti e due e la partita parte insieme, stessa mappa. Chi crea sceglie ' + C('#fff', 'GARA') + ' (uno contro l&apos;altro) oppure ' + C('#67e8f9', 'CO-OP') + ': in co-op e tempo reale lento: i mostri si muovono ogni mezzo secondo e inseguono il giocatore piu vicino, loot, oro, XP e nemici sono condivisi, si scende insieme e se uno cade finisce per tutti e due, niente respawn. Chi crea la stanza e il cervello della partita, l altro manda solo i movimenti.</p>' +
-        '<p>Le mappe sono uguali per tutti e due, ma ognuno gioca nel suo mondo: non potete colpirvi. In gara e in co-op ognuno compare col simbolo della sua skin e col colore del ruolo: ' + C('#fde4a6', 'host P1 crema') + ', ' + C('#67e8f9', 'ospite P2 azzurro') + ', uguali su tutti e due gli schermi.</p>' +
-        '<p>' + C('#fff', 'Endless:') + ' ultimo in piedi vince, chi muore perde e la partita finisce per tutti e due. ' + C('#fff', 'Piano 5, 10 o 15:') + ' vince chi ci arriva per primo.</p>' +
-        '<p>Se uno muore, l&apos;altro vince appena supera il suo risultato (o finisce anche lui). In alto vedi la classifica in diretta.</p>' +
-        '<p class="text-neutral-500">Nemici e oggetti non sono condivisi in tempo reale: ognuno li gestisce per conto suo.</p>' }
+      { t: 'GOAL', h:
+        '<p>The dungeon is <b>corrupted code</b>: broken lines, brackets never closed. The monsters are characters escaped from the source &mdash; ' + C('#c084fc', '%') + ' Shears cuts, ' + C('#67e8f9', '^') + ' Spike pierces, ' + C('#a5b4fc', '~') + ' Serpent slips between the lines. You are ' + C('#fff', '@') + ', the last readable character: descend and clean the file, floor after floor.</p>' +
+        '<p>Go deeper and deeper. On every floor find the stairs ' + C('#67e8f9', '&gt;') + ' and descend. The game is turn-based: the world only moves when you do.</p>' +
+        '<p>' + C('#fff', 'Phone:') + ' tap right, left, above or below your ' + C('#fff', '@') + ' to move. Hold to keep walking, tap ' + C('#fff', '@') + ' to wait.</p>' +
+        '<p>' + C('#fff', 'Keyboard:') + ' WASD or arrows to move, Space to wait.</p>' +
+        '<p>' + C('#fff', 'To attack') + ' walk into an enemy.</p>' +
+        '<p class="text-neutral-500">Up top only [P] potion, [O] oil and PAUSE: pause holds tutorial, music, FX (snow, shake, flash), PAD (on-screen arrows: with PAD on, touch zones are off, you move with the pad only), fullscreen, multi and main menu.</p>' },
+      { t: 'SYMBOL LEGEND', h:
+        '<p>' + C('#fff', '@') + ' you in solo (or your skin symbol). In multiplayer everyone has their chosen symbol and role colour: ' + C('#fde4a6', 'host P1 cream') + ', ' + C('#67e8f9', 'guest P2 cyan') + '. ' + C('#fbbf24', '*') + ' brazier, ' + C('#fde047', '$') + ' gold, ' + C('#67e8f9', '&gt;') + ' stairs.</p>' +
+        '<p>' + C('#fff', 'Lowercase = utility:') + ' ' + C('#f87171', 'p') + ' potion, ' + C('#fcd34d', 'o') + ' oil.</p>' +
+        '<p>' + C('#fff', 'UPPERCASE = power-ups:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze.</p>' +
+        '<p>' + C('#fff', 'Symbols = monsters:') + ' ' + C('#c084fc', '%') + ' Shears, ' + C('#67e8f9', '^') + ' Spike, ' + C('#a5b4fc', '~') + ' Serpent.</p>' +
+        '<p>' + C('#fff', 'Other alphabets = bosses:') + ' ' + C('#fb923c', '炎') + ' Ember Devourer, ' + C('#38bdf8', '音') + ' Echo Sovereign, ' + C('#e879f9', '氷') + ' Frost Heart.</p>' },
+      { t: 'LIGHT AND OIL', h:
+        '<p>' + C('#fcd34d', 'OIL') + ' drains every turn, faster the deeper you go. Less oil, less far you see.</p>' +
+        '<p>At oil ' + C('#fff', '0') + ' the frost comes: you lose HP every turn (more from floor 5).</p>' +
+        '<p>' + C('#fcd34d', 'How to get it back:') + '</p>' +
+        '<p>&bull; ' + C('#fff', 'O') + ' (or the [O] button) uses a flask: +50 oil.<br>&bull; Step near an unlit brazier ' + C('#fbbf24', '*') + ': it lights up and gives +35 oil and +20 HP. Lit braziers illuminate around themselves.</p>' },
+      { t: 'COSMETICS', h:
+        '<p>From the menu, ' + C('#fff', 'COSMETICS') + ': pay with dungeon coins earned on your account at the end of each run. Three separate categories, each bought and equipped on its own.</p>' +
+        '<p>&bull; ' + C('#fff', 'SKIN') + ': your glyph instead of ' + C('#fff', '@') + ' &mdash; ROOT, FORK, XOR, WILDCARD, TERMINATOR, NULL.<br>&bull; ' + C('#fff', 'TRAILS') + ': pixel dust leaking behind you.<br>&bull; ' + C('#fff', 'LIGHTS') + ': colour of the blocks you render; OIL-yellow by default.</p>' +
+        '<p class="text-neutral-500">In multiplayer everyone shows their chosen symbol and role colour (host P1 cream, guest P2 cyan); the other player also sees your trail and the blocks lit by your light. Prices are meant to be farmed by playing.</p>' },
+      { t: 'ENEMIES AND ITEMS', h:
+        '<p>The enemies are ' + C('#c084fc', '%') + ' Shears, ' + C('#67e8f9', '^') + ' Spike and ' + C('#a5b4fc', '~') + ' Serpent (from floor 2). Deeper down there are more of them, plus stronger elite versions.</p>' +
+        '<p>Killing them gives XP: every level is +15 HP and +2 attack. They may drop potions, oil or gold.</p>' +
+        '<p>&bull; ' + C('#f87171', 'p') + ' potion, ' + C('#fcd34d', 'o') + ' oil: pick them up by stepping on them.<br>&bull; ' + C('#fff', 'P') + ' (or [P]) drinks a potion: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' gold: raises your score.</p>' +
+        '<p>' + C('#fff', 'Rare power-ups') + ' (they activate on pickup, indicator up top, rings around you: red Rage, blue Shield, ice Freeze): ' + C('#f87171', 'R') + ' RAGE damage x2 for 20 turns, ' + C('#7dd3fc', 'S') + ' SHIELD fully blocks the next 3 enemy hits (one charge per hit, no timer), ' + C('#a5f3fc', 'F') + ' FREEZE enemies frozen for 20 turns (bosses are immune). In co-op Rage and Freeze last 20 seconds. In co-op every resource picked up (potion, oil, gold, power-up) goes to both, but inventories are personal: using one only spends yours.</p>' },
+      { t: 'BOSSES', h:
+        '<p>Every 5 floors there is a boss (' + C('#fb923c', '炎') + ' Ember Devourer, ' + C('#38bdf8', '音') + ' Echo Sovereign, ' + C('#e879f9', '氷') + ' Frost Heart' + ') near the stairs, which stay ' + C('#fff', 'sealed') + ' until you defeat it. Its health bar shows up top.</p>' +
+        '<p>The boss <b>marks the tiles</b> it will hit: next turn it really hits there, so move. At half health it goes enraged.</p>' +
+        '<p>Defeated, it gives gold, +2 potions and +2 oil.</p>' },
+      { t: 'MULTIPLAYER AND RACE', h:
+        '<p>From the menu press ' + C('#fff', 'MULTIPLAYER') + '. One player presses ' + C('#fff', 'CREATE ROOM') + ' and sends the code (like K7X2); the other presses ' + C('#fff', 'JOIN ROOM') + ' and types it. In the lobby both press ' + C('#fff', 'READY') + ' and the run starts together, same map. The host picks ' + C('#fff', 'RACE') + ' (one against the other) or ' + C('#67e8f9', 'CO-OP') + ': co-op is slow real time, monsters move every half second and chase the nearest player, loot, gold, XP and enemies are shared, you descend together and if one falls it ends for both, no respawn. The host is the brain of the run, the guest only sends movements.</p>' +
+        '<p>Maps are the same for both, but each plays in their own world: you cannot hit each other. In race and co-op everyone shows their skin symbol and role colour: ' + C('#fde4a6', 'host P1 cream') + ', ' + C('#67e8f9', 'guest P2 cyan') + ', the same on both screens.</p>' +
+        '<p>' + C('#fff', 'Endless:') + ' last one standing wins, whoever dies loses and the run ends for both. ' + C('#fff', 'Floor 5, 10 or 15:') + ' first one there wins.</p>' +
+        '<p>If one dies, the other wins as soon as they beat their result (or finish too). The live standings show up top.</p>' +
+        '<p class="text-neutral-500">Enemies and items are not shared in real time: each player handles their own.</p>' }
     ];
 
     var modal = document.getElementById('tutModal');
@@ -4391,7 +4372,7 @@
       body.innerHTML = pages[idx].h;
       body.scrollTop = 0;
       prev.style.visibility = idx === 0 ? 'hidden' : 'visible';
-      next.textContent = idx === pages.length - 1 ? 'INIZIA' : 'AVANTI';
+      next.textContent = idx === pages.length - 1 ? 'START' : 'NEXT';
     }
     function isOpen() { return !modal.classList.contains('hidden'); }
     function open() { show(0); modal.classList.remove('hidden'); modal.classList.add('flex'); }
@@ -4438,7 +4419,7 @@
       btns.forEach(function (b) {
         var short = b.getAttribute('data-short');
         var state = broken ? 'N/D' : (wanted ? 'ON' : 'OFF');
-        b.textContent = short ? '\u266A ' + state : '\u266A MUSICA: ' + state;
+        b.textContent = short ? '\u266A ' + state : '\u266A MUSIC: ' + state;
         b.style.opacity = (broken || !wanted) ? '0.6' : '1';
       });
     }
