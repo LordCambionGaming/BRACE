@@ -463,7 +463,14 @@
         <button id="btnAccountShop" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COSMETICS</button>
         <button id="btnAccountSettings" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT SETTINGS</button>
         <div id="accountSettingsBox" class="hidden flex-col gap-2 border border-neutral-800 rounded-xl p-3">
-        <div id="localSettingsNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">Local profile on this device. Sign in online to manage password and account deletion.</div>
+        <div id="localSettingsNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">Local profile on this device: nickname changes here only. Sign in online to manage password and account deletion.</div>
+      <button id="btnChangeNickname" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">CHANGE NICKNAME</button>
+      <div id="changeNicknameBox" class="hidden flex-col gap-2">
+        <div class="text-[11px] text-neutral-400 leading-relaxed">Shown on the leaderboard and in future Daily Seed runs. It must be unique: capitals, accents and spaces do not make it a different name.</div>
+        <input id="newNickname" type="text" maxlength="12" placeholder="NEW NICKNAME" autocomplete="username"
+          class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
+        <button id="btnConfirmNickname" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CONFIRM NEW NICKNAME</button>
+      </div>
       <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CHANGE PASSWORD</button>
       <div id="changePasswordBox" class="hidden flex-col gap-2">
         <input id="currentPassword" type="password" placeholder="CURRENT PASSWORD" autocomplete="current-password"
@@ -1096,9 +1103,13 @@
         }
         const localNote = document.getElementById('localSettingsNote');
         if (localNote) localNote.classList.toggle('hidden', !(loggedIn && !onlineUser));
+        const nickInput = document.getElementById('newNickname');
+        if (nickInput && acc && document.activeElement !== nickInput) nickInput.value = acc.name;
         if (!loggedIn) {
           const settingsBox = document.getElementById('accountSettingsBox');
           if (settingsBox) { settingsBox.classList.add('hidden'); settingsBox.classList.remove('flex'); }
+          const nickBox = document.getElementById('changeNicknameBox');
+          if (nickBox) { nickBox.classList.add('hidden'); nickBox.classList.remove('flex'); }
         }
         const line = document.getElementById('accountLine');
         const stats = document.getElementById('accountStats');
@@ -4662,6 +4673,122 @@
               return;
             }
             accountMsg(firebaseErrorText(err) || 'Linking failed. Nothing changed, try again.', false);
+          })
+          .then(function () { btn.disabled = false; });
+      });
+      // Cambio nickname dalle impostazioni account. Online il
+      // nuovo nome deve essere libero tra tutti i profili
+      // players (confronto su nameKey, escludendo se stessi):
+      // se e' usato da un altro giocatore non cambia niente.
+      // Salvato sul profilo, la classifica normale lo mostra
+      // subito perche' legge players; il Daily Seed copia il
+      // nome al momento del tentativo, quindi le run future
+      // usano il nuovo nome e quella di oggi resta com'era.
+      // Sul profilo locale di riserva il controllo e' tra i
+      // profili salvati su questo dispositivo.
+      document.getElementById('btnChangeNickname').addEventListener('click', () => {
+        const box = document.getElementById('changeNicknameBox');
+        const open = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !open);
+        box.classList.toggle('flex', open);
+        if (open) {
+          const acc = currentAccount();
+          const input = document.getElementById('newNickname');
+          if (acc) input.value = acc.name;
+          input.focus();
+          input.select();
+        }
+      });
+      document.getElementById('newNickname').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('btnConfirmNickname').click();
+      });
+      document.getElementById('btnConfirmNickname').addEventListener('click', () => {
+        const acc = currentAccount();
+        if (!acc) { accountMsg('Sign in first to change your nickname.', false); return; }
+        if (onlineUser && !onlineProfile) { accountMsg('Profile still loading, try again in a moment.', false); return; }
+        const name = (document.getElementById('newNickname').value || '')
+          .trim().replace(/\s+/g, ' ').toUpperCase();
+        if (name.length < 2 || name.length > 12 || normalizeNameKey(name).length < 2) {
+          accountMsg('Nickname must be 2 to 12 characters.', false);
+          return;
+        }
+        if (name === acc.name) { accountMsg('That is already your nickname.', true); return; }
+        const nameKey = normalizeNameKey(name);
+        const btn = document.getElementById('btnConfirmNickname');
+        const done = function () {
+          const box = document.getElementById('changeNicknameBox');
+          box.classList.add('hidden');
+          box.classList.remove('flex');
+          document.getElementById('inputTag').value = name;
+          paintAccount();
+        };
+        if (!onlineUser) {
+          // Profilo locale: unico tra i profili del dispositivo.
+          const data = loadAccounts();
+          const mine = data.accounts[data.current];
+          if (!mine) { accountMsg('Sign in first to change your nickname.', false); return; }
+          const used = Object.keys(data.accounts).some(function (key) {
+            return key !== data.current &&
+              normalizeNameKey(data.accounts[key].name) === nameKey;
+          });
+          if (used) { accountMsg('Nickname already taken. Pick another one.', false); return; }
+          mine.name = name;
+          storeAccounts(data);
+          done();
+          accountMsg('Nickname changed to ' + name + ' on this device.', true);
+          return;
+        }
+        if (!fbDb) {
+          accountMsg('Connection needed to check the nickname. Nothing changed, try again online.', false);
+          return;
+        }
+        btn.disabled = true;
+        accountMsg('Checking if the nickname is free...', true);
+        fetchTakenNameKeys(onlineUser.uid)
+          .then(function (taken) {
+            if (taken[nameKey]) {
+              accountMsg('Nickname already taken. Pick another one.', false);
+              return null;
+            }
+            const oldName = onlineProfile.name;
+            onlineProfile.name = name;
+            return saveOnlineProfile().then(function (saved) {
+              if (!saved) {
+                // Salvataggio rifiutato: si torna al vecchio nome
+                // anche nella copia locale in attesa, cosi' il
+                // nuovo nome non ricompare al prossimo accesso.
+                onlineProfile.name = oldName;
+                try {
+                  localStorage.setItem('brace_pending_profile_' + onlineUser.uid,
+                    JSON.stringify(onlineProfile));
+                } catch (e) {}
+                paintAccount();
+                accountMsg('Nickname not saved online. Nothing changed: check connection and Firestore rules, then retry.', false);
+                return;
+              }
+              // Allinea nome Firebase e profilo locale di riserva.
+              if (onlineUser.updateProfile) {
+                onlineUser.updateProfile({ displayName: name }).catch(function () {});
+              }
+              const data = loadAccounts();
+              const localKey = (onlineUser.email || '').toLowerCase();
+              const local = data.accounts[localKey] || data.accounts[oldName.toLowerCase()];
+              const localUsed = Object.keys(data.accounts).some(function (key) {
+                return data.accounts[key] !== local &&
+                  normalizeNameKey(data.accounts[key].name) === nameKey;
+              });
+              if (local && !localUsed) {
+                local.name = name;
+                storeAccounts(data);
+              }
+              done();
+              loadLeaderboard();
+              accountMsg('Nickname changed to ' + name + '. The leaderboard and future Daily Seed runs will use it.', true);
+            });
+          })
+          .catch(function (err) {
+            accountMsg('Could not check the nickname on the server (' +
+              ((err && err.code) || 'network error') + '). Nothing changed, try again.', false);
           })
           .then(function () { btn.disabled = false; });
       });
