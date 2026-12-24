@@ -1444,6 +1444,18 @@
       function submitDailyScore() {
         if (state.dailyMode !== 'ranked' || state.dailySubmitted) return;
         state.dailySubmitted = true;
+        // Il punteggio daily ranked conta anche per il record
+        // normale: se batte bestScore, aggiorna profilo e
+        // classifica generale. A morte finishRunOnAccount lo ha
+        // gia' fatto (qui non scatta niente); uscendo al menu a
+        // meta' run invece e' questo il punto che lo salva.
+        // Solo record: niente monete o punti extra da qui.
+        if (onlineUser && onlineProfile &&
+            Math.floor(state.score || 0) > (onlineProfile.bestScore || 0)) {
+          onlineProfile.bestScore = Math.floor(state.score || 0);
+          saveOnlineProfile().then(function () { loadLeaderboard(); });
+          paintAccount();
+        }
         saveDailyCross();
         if (!fbDb || !onlineUser) return;
         const dateStr = state.dailyDate || dailyDateUTC();
@@ -5275,7 +5287,7 @@
         '<p>Defeated, it gives gold, +2 potions and +2 oil.</p>' },
       { t: 'DAILY SEED', h:
         '<p>From the menu press ' + C('#67e8f9', 'DAILY SEED') + ': every day (UTC) everyone gets the <b>same map and the same floor loot</b>, generated from that date.</p>' +
-        '<p>With an online account you get <b>one ranked attempt per day</b>: it is claimed when you press ' + C('#fff', 'PLAY RANKED') + ', so quitting or closing the page uses it up. Your score goes on the separate daily top 10.</p>' +
+        '<p>With an online account you get <b>one ranked attempt per day</b>: it is claimed when you press ' + C('#fff', 'PLAY RANKED') + ', so quitting or closing the page uses it up. Your score goes on the separate daily top 10, and if it beats your record it also updates the normal leaderboard.</p>' +
         '<p>A pink † marks where a ranked player died today on that floor. Turn it off with ' + C('#fff', 'DAILY CROSSES') + ' in pause or here in the Daily menu.</p>' +
         '<p>After that, ' + C('#fff', 'PRACTICE') + ' lets you replay today\'s dungeon unranked, with no account points or coins. A new seed arrives at midnight UTC.</p>' },
       { t: 'MULTIPLAYER AND RACE', h:
