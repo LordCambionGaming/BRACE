@@ -525,7 +525,7 @@
   <div id="shopOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">COSMETICS</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Dungeon coins build up on your account at the end of each run. Skins, trails and lights are three separate categories: buy and equip them one by one. Light colours the blocks you illuminate (yellowish by default). In co-op the other player sees your symbol, trail and light.</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">New accounts start with 1000 welcome coins. Dungeon coins build up on your account at the end of each run. Skins, trails and lights are three separate categories: buy and equip them one by one. Light colours the blocks you illuminate (yellowish by default). In co-op the other player sees your symbol, trail and light.</div>
       <div id="shopCoins" class="text-sm text-yellow-300 font-extrabold tracking-[0.14em]">COINS: 0</div>
       <div id="shopList" class="flex flex-col gap-2 text-left"></div>
       <div id="shopMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
@@ -901,6 +901,7 @@
                  bestScore: d.bestScore || 0, bestGold: d.bestGold || 0,
                  bestFloor: d.bestFloor || 1, games: d.games || 0, wins: d.wins || 0,
                  coins: Math.max(0, Math.floor(Number(d.coins) || 0)),
+                 welcomeCoinsGranted: d.welcomeCoinsGranted === true,
                  ownedSkins: Array.isArray(d.ownedSkins) ? d.ownedSkins.filter(x => typeof x === 'string') : [],
                  equippedSkin: typeof d.equippedSkin === 'string' ? d.equippedSkin : 'base',
                  // Vecchi profili: la skin includeva scia e luce.
@@ -933,6 +934,7 @@
           ownedLights: Array.isArray(onlineProfile.ownedLights) ? onlineProfile.ownedLights : [],
           equippedLight: onlineProfile.equippedLight || 'base',
           updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        if (onlineProfile.welcomeCoinsGranted) d.welcomeCoinsGranted = true;
         const pendingKey = 'brace_pending_profile_' + onlineUser.uid;
         return fbDb.collection('players').doc(onlineUser.uid).set(d, { merge: true })
           .then(function () {
@@ -967,6 +969,7 @@
               const pending = JSON.parse(localStorage.getItem('brace_pending_profile_' + user.uid) || 'null');
               if (pending && (Number(pending.totalPoints) > onlineProfile.totalPoints ||
                   Number(pending.coins) > (onlineProfile.coins || 0) ||
+                  (pending.welcomeCoinsGranted === true && !onlineProfile.welcomeCoinsGranted) ||
                   (Array.isArray(pending.ownedSkins) && pending.ownedSkins.length > (onlineProfile.ownedSkins || []).length) ||
                   (Array.isArray(pending.ownedTrails) && pending.ownedTrails.length > (onlineProfile.ownedTrails || []).length) ||
                   (Array.isArray(pending.ownedLights) && pending.ownedLights.length > (onlineProfile.ownedLights || []).length))) {
@@ -990,6 +993,23 @@
               ? profileFromDoc(uniqueName, local)
               : profileFromDoc(uniqueName, null);
             onlineProfile.name = uniqueName;
+            // Bonus benvenuto: 1000 monete una volta sola, solo
+            // profilo nuovo. Se eredita un profilo locale gia'
+            // esistente senza flag e' un vecchio giocatore: niente
+            // bonus. Se il locale l'aveva gia' ricevuto, il flag
+            // arriva con lui e non si raddoppia. Il flag salvato
+            // sul documento impedisce doppie assegnazioni ai
+            // login successivi (il documento ormai esiste).
+            let pendingWelcome = null;
+            try { pendingWelcome = JSON.parse(localStorage.getItem('brace_pending_profile_' + user.uid) || 'null'); } catch (e) {}
+            if (pendingWelcome && pendingWelcome.welcomeCoinsGranted === true) {
+              onlineProfile = profileFromDoc(uniqueName, pendingWelcome);
+              onlineProfile.name = uniqueName;
+            } else if (!local && !onlineProfile.welcomeCoinsGranted) {
+              onlineProfile.coins = (onlineProfile.coins || 0) + 1000;
+              onlineProfile.welcomeCoinsGranted = true;
+              onlineProfile.welcomeJustGranted = true;
+            }
             return saveOnlineProfile().then(function () { return onlineProfile; });
           });
         });
@@ -1004,7 +1024,7 @@
       function blankProfile(name, hash) {
         return { name: name, passwordHash: hash, totalPoints: 0, bestScore: 0,
                  bestGold: 0, bestFloor: 1, games: 0, wins: 0,
-                 coins: 0, ownedSkins: [], equippedSkin: 'base',
+                 coins: 1000, welcomeCoinsGranted: true, ownedSkins: [], equippedSkin: 'base',
                  ownedTrails: [], equippedTrail: 'none',
                  ownedLights: [], equippedLight: 'base' };
       }
@@ -4335,7 +4355,7 @@
         data.accounts[form.key] = blankProfile(form.name, passwordHash(form.email, form.password));
         storeAccounts(data);
         activateAccount(form.key, data.accounts[form.key]);
-        accountMsg('Offline: local profile created on this device.', true);
+        accountMsg('Offline: local profile created on this device, with 1000 welcome coins.', true);
       }
       function loginLocalAccount(form) {
         const data = loadAccounts();
@@ -4364,7 +4384,8 @@
             accountMsg('Name already used by another player: your in-game name is ' + onlineProfile.name + '.', true);
           } else {
             accountMsg(created
-              ? 'Online account created. Happy descent, ' + onlineProfile.name + '.'
+              ? 'Online account created. Happy descent, ' + onlineProfile.name + '.' +
+                (onlineProfile.welcomeJustGranted ? ' You got 1000 welcome coins.' : '')
               : 'Welcome back, ' + onlineProfile.name + '. Points loaded from the server.', true);
           }
         });
