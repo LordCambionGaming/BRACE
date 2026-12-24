@@ -109,7 +109,7 @@
     }
 
     #startOverlay, #accountOverlay, #leaderboardOverlay,
-    #creditsOverlay, #raceOverlay, #gameOverOverlay, #netModal, #tutModal,
+    #creditsOverlay, #raceOverlay, #gameOverOverlay, #dailyOverlay, #netModal, #tutModal,
     #pauseOverlay {
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
@@ -118,7 +118,7 @@
     }
 
     #startOverlay > div, #accountOverlay > div, #leaderboardOverlay > div,
-    #creditsOverlay > div, #raceOverlay > div, #gameOverOverlay > div,
+    #creditsOverlay > div, #raceOverlay > div, #gameOverOverlay > div, #dailyOverlay > div,
     #netModal > div, #tutModal > div, #pauseOverlay > div {
       margin: auto;
       width: 100%;
@@ -311,6 +311,7 @@
       <button class="js-tut-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">HOW TO PLAY</button>
       <button class="js-music-btn btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Music (M key)">&#9834; MUSIC</button>
       <button id="btnFx" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Effects (snow, shake, flash)">FX</button>
+      <button id="btnDailyCrossesPause" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Show where ranked Daily players died today">DAILY CROSSES</button>
       <button id="btnPad" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer" title="Show/hide on-screen arrows">PAD</button>
       <button id="btnFullscreenPause" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">FULLSCREEN</button>
       <button id="btnNetToggle" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
@@ -401,6 +402,9 @@
         <button id="btnStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
           PLAY SOLO
         </button>
+        <button id="btnDaily" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer border border-cyan-300/70 text-cyan-200 hover:bg-cyan-950 active:scale-95 transition">
+          DAILY SEED
+        </button>
         <button id="btnOpenNetStart" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
           MULTIPLAYER
         </button>
@@ -420,21 +424,21 @@
   <div id="accountOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
     <div class="panel border rounded-2xl px-7 py-7 max-w-sm w-full text-center flex flex-col gap-4 my-auto" style="max-height:92vh;overflow-y:auto">
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">ACCOUNT</div>
-      <div class="text-[11px] text-neutral-400 leading-relaxed">Sign up with a username, a real email and a password, or sign in with Google: points and records saved on Firebase, the same on every device.</div>
+      <div id="accountIntro" class="js-guest text-[11px] text-neutral-400 leading-relaxed">Sign up with a username, a real email and a password, or sign in with Google: points and records saved on Firebase, the same on every device.</div>
       <div id="accountStats" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 leading-relaxed">No active account.</div>
-      <input id="accountName" type="text" maxlength="12" placeholder="USERNAME (SIGN-UP ONLY)" autocomplete="username"
+      <input id="accountName" data-guest="1" type="text" maxlength="12" placeholder="USERNAME (SIGN-UP ONLY)" autocomplete="username"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold uppercase outline-none focus:border-[#fde4a6]" />
-      <input id="accountEmail" type="email" placeholder="EMAIL" autocomplete="email"
+      <input id="accountEmail" data-guest="1" type="email" placeholder="EMAIL" autocomplete="email"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-      <label for="accountPassword" class="text-[10px] text-neutral-500 font-bold tracking-[0.24em] -mb-2">PASSWORD</label>
-      <input id="accountPassword" type="password" minlength="6" placeholder="PASSWORD (AT LEAST 6 CHARACTERS)" autocomplete="current-password"
+      <label data-guest="1" for="accountPassword" class="text-[10px] text-neutral-500 font-bold tracking-[0.24em] -mb-2">PASSWORD</label>
+      <input id="accountPassword" data-guest="1" type="password" minlength="6" placeholder="PASSWORD (AT LEAST 6 CHARACTERS)" autocomplete="current-password"
         class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
-      <div class="flex gap-2">
+      <div data-guest="1" class="flex gap-2">
         <button id="btnAccountCreate" class="flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">CREATE ACCOUNT</button>
         <button id="btnAccountLogin" class="btn-amber flex-1 py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer">SIGN IN</button>
       </div>
-      <button id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">FORGOT PASSWORD?</button>
-      <button id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">SIGN IN WITH GOOGLE</button>
+      <button data-guest="1" id="btnForgotPassword" class="text-[11px] text-neutral-400 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">FORGOT PASSWORD?</button>
+      <button data-guest="1" id="btnAccountGoogle" class="w-full py-3 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">SIGN IN WITH GOOGLE</button>
       <button id="btnOldAccount" class="text-[11px] text-neutral-500 underline underline-offset-4 cursor-pointer hover:text-[#fde4a6]">HAVE AN OLD ACCOUNT?</button>
       <div id="oldAccountBox" class="hidden flex-col gap-2 border border-neutral-800 rounded-xl p-3">
         <div class="text-[11px] text-neutral-400 leading-relaxed">Old account with nickname and PIN: sign in here, then link your real email without losing points.</div>
@@ -455,6 +459,11 @@
           class="bg-[#050507] border border-neutral-700 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-[#fde4a6]" />
         <button id="btnLinkEmail" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">LINK EMAIL AND PASSWORD</button>
       </div>
+      <div id="loggedAccountBox" class="hidden flex-col gap-2">
+        <button id="btnAccountShop" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">COSMETICS</button>
+        <button id="btnAccountSettings" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">ACCOUNT SETTINGS</button>
+        <div id="accountSettingsBox" class="hidden flex-col gap-2 border border-neutral-800 rounded-xl p-3">
+        <div id="localSettingsNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">Local profile on this device. Sign in online to manage password and account deletion.</div>
       <button id="btnChangePassword" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer hidden">CHANGE PASSWORD</button>
       <div id="changePasswordBox" class="hidden flex-col gap-2">
         <input id="currentPassword" type="password" placeholder="CURRENT PASSWORD" autocomplete="current-password"
@@ -466,13 +475,15 @@
       <div id="googlePasswordNote" class="hidden text-[11px] text-neutral-400 leading-relaxed">You signed in with Google: Google manages your password, no need to change it here.</div>
       <button id="btnLinkGoogle" class="hidden w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer bg-white text-[#050507] hover:bg-neutral-200 active:scale-95 transition">LINK GOOGLE</button>
       <div id="googleLinkedNote" class="hidden text-[11px] text-emerald-300 leading-relaxed">Google linked to this account.</div>
-      <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SIGN OUT</button>
       <button id="btnDeleteAccount" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-red-900 text-red-300 hover:bg-red-950 active:scale-95 transition hidden">DELETE ACCOUNT</button>
       <div id="deleteAccountBox" class="hidden flex-col gap-2 border border-red-900 rounded-xl p-3">
         <div class="text-[11px] text-red-200 leading-relaxed">This deletes your account, points and records forever. It cannot be undone.</div>
         <input id="deletePassword" type="password" placeholder="PASSWORD TO CONFIRM" autocomplete="current-password"
           class="bg-[#050507] border border-red-900 rounded-lg px-3 py-2.5 text-white text-center font-bold outline-none focus:border-red-400" />
         <button id="btnConfirmDelete" class="w-full py-2.5 rounded-xl font-extrabold text-xs tracking-[0.14em] cursor-pointer bg-red-700 text-white hover:bg-red-600 active:scale-95 transition">DELETE PERMANENTLY</button>
+      </div>
+        </div>
+      <button id="btnAccountLogout" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">SIGN OUT</button>
       </div>
       <div id="accountMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
       <button id="btnAccountBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
@@ -486,6 +497,26 @@
       <div class="text-[#fde4a6] font-extrabold tracking-[0.24em] text-base">LEADERBOARD</div>
       <div id="leaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Loading leaderboard...</div>
       <button id="btnLeaderboardBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
+    </div>
+  </div>
+
+  <!-- daily seed: stessa mappa e loot per tutti, data UTC.
+       Un tentativo classificato al giorno per account online,
+       poi solo pratica non classificata. -->
+  <div id="dailyOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
+    <div class="panel border rounded-2xl px-8 py-8 max-w-sm w-full text-center flex flex-col items-center gap-5 my-auto" style="max-height:92vh;overflow-y:auto">
+      <div class="text-cyan-200 font-extrabold tracking-[0.24em] text-base">DAILY SEED</div>
+      <div id="dailyInfo" class="text-[11px] text-neutral-400 leading-relaxed">Loading today's seed...</div>
+      <div id="dailyStatus" class="text-xs text-neutral-300 border-y border-neutral-800 py-3 w-full leading-relaxed">Checking your attempt...</div>
+      <div class="w-full">
+        <div class="text-[#fde4a6] font-extrabold tracking-[0.2em] text-xs mb-2">TODAY TOP 10</div>
+        <div id="dailyLeaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Loading daily leaderboard...</div>
+      </div>
+      <button id="btnDailyPlay" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-cyan-200 text-[#050507] hover:bg-white active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed">PLAY RANKED</button>
+      <button id="btnDailyCrossesDaily" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">DAILY CROSSES: ON</button>
+      <button id="btnDailyPractice" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">PRACTICE (UNRANKED)</button>
+      <div id="dailyMsg" class="text-[11px] text-neutral-400 min-h-[16px]"></div>
+      <button id="btnDailyBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
     </div>
   </div>
 
@@ -547,6 +578,7 @@
         <div class="flex justify-between"><span>GOLD</span><strong id="goGold" class="text-yellow-300">0</strong></div>
         <div class="flex justify-between"><span>SCORE</span><strong id="goScore" class="text-emerald-300">0</strong></div>
         <div class="flex justify-between pt-1 border-t border-neutral-800/70"><span>RECORD</span><strong id="goBest" class="text-[#fde4a6]">0</strong></div>
+        <div id="goDailyRow" class="hidden justify-between pt-1 border-t border-neutral-800/70"><span>DAILY</span><strong id="goDaily" class="text-cyan-200"></strong></div>
       </div>
 
       <button id="btnRestart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
@@ -983,6 +1015,9 @@
       let runCounted = false;
       let raceCounted = false;
       function finishRunOnAccount(wonRace) {
+        // Pratica daily: niente punti, monete o record account,
+        // altrimenti la stessa mappa si potrebbe farmare.
+        if (state.dailyMode === 'practice') return;
         const online = !!(onlineUser && onlineProfile);
         const data = loadAccounts();
         const acc = online ? onlineProfile
@@ -1026,6 +1061,25 @@
       // punti e statistiche del profilo attivo.
       function paintAccount() {
         const acc = currentAccount();
+        // Loggato: niente login/register/Google ripetuti, solo
+        // nome/statistiche, cosmetici, impostazioni e uscita.
+        // Non loggato: solo accesso e registrazione.
+        const loggedIn = !!acc;
+        document.querySelectorAll('[data-guest], .js-guest').forEach(function (el) {
+          el.classList.toggle('hidden', loggedIn);
+          el.style.display = loggedIn ? 'none' : '';
+        });
+        const loggedBox = document.getElementById('loggedAccountBox');
+        if (loggedBox) {
+          loggedBox.classList.toggle('hidden', !loggedIn);
+          loggedBox.classList.toggle('flex', loggedIn);
+        }
+        const localNote = document.getElementById('localSettingsNote');
+        if (localNote) localNote.classList.toggle('hidden', !(loggedIn && !onlineUser));
+        if (!loggedIn) {
+          const settingsBox = document.getElementById('accountSettingsBox');
+          if (settingsBox) { settingsBox.classList.add('hidden'); settingsBox.classList.remove('flex'); }
+        }
         const line = document.getElementById('accountLine');
         const stats = document.getElementById('accountStats');
         if (!line || !stats) return;
@@ -1040,8 +1094,8 @@
         }
         const btnOld = document.getElementById('btnOldAccount');
         const oldBox = document.getElementById('oldAccountBox');
-        if (btnOld) btnOld.classList.toggle('hidden', !!onlineUser);
-        if (oldBox && onlineUser) {
+        if (btnOld) btnOld.classList.toggle('hidden', loggedIn);
+        if (oldBox && loggedIn) {
           oldBox.classList.add('hidden');
           oldBox.classList.remove('flex');
         }
@@ -1088,6 +1142,12 @@
           document.getElementById('bestFloorStart').textContent = '-' + saved.bestFloor;
           document.getElementById('hudRecord').textContent = saved.bestScore;
         }
+        // Se la schermata daily e' aperta, riallinea stato
+        // tentativo quando l'account cambia (login/logout).
+        try {
+          const dov = document.getElementById('dailyOverlay');
+          if (dov && !dov.classList.contains('hidden')) refreshDaily();
+        } catch (e) {}
       }
 
       // Classifica globale: i primi 10 per record di una partita.
@@ -1136,6 +1196,254 @@
           });
       }
 
+
+      // ===== Daily Seed =====
+      // Data UTC: a mezzanotte UTC cambia per tutti insieme.
+      // Seed derivato dalla data, quindi stessa mappa e stesso
+      // loot di piano per ogni giocatore quel giorno.
+      // Un tentativo classificato al giorno per account: il
+      // documento daily/{data}/entries/{uid} viene CREATO prima
+      // di partire. Se esiste gia', il tentativo e' consumato
+      // (anche chiudendo la pagina o abbandonando la run).
+      // A fine run lo stesso documento viene aggiornato col
+      // punteggio. Poi si puo' solo fare pratica non classificata.
+      function dailyDateUTC(now) {
+        const d = now || new Date();
+        return d.getUTCFullYear() + '-' +
+          String(d.getUTCMonth() + 1).padStart(2, '0') + '-' +
+          String(d.getUTCDate()).padStart(2, '0');
+      }
+      function dailySeedForDate(dateStr) {
+        // FNV-1a sulla data, poi riportato a 6 cifre come gli
+        // altri seed di partita.
+        let h = 2166136261;
+        const text = 'brace-daily:' + dateStr;
+        for (let i = 0; i < text.length; i++) {
+          h ^= text.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return 100000 + ((h >>> 0) % 900000);
+      }
+      function dailyEntryRef(dateStr) {
+        return fbDb.collection('daily').doc(dateStr)
+          .collection('entries').doc(onlineUser.uid);
+      }
+      function dailyMsg(text, ok) {
+        const el = document.getElementById('dailyMsg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.color = ok ? '#6ee7b7' : '#fda4af';
+      }
+      let dailyAttempt = null; // null=ignoto, false=libero, oggetto=consumato
+      let dailyBusy = false;
+      function paintDaily() {
+        const dateStr = dailyDateUTC();
+        const seed = dailySeedForDate(dateStr);
+        const info = document.getElementById('dailyInfo');
+        const status = document.getElementById('dailyStatus');
+        const play = document.getElementById('btnDailyPlay');
+        if (!info || !status || !play) return;
+        info.textContent = dateStr + ' UTC · seed ' + seed +
+          '. Same map and floor loot for everyone today. One ranked attempt per account; quitting or closing the page uses it up.';
+        if (!fbDb) {
+          status.textContent = 'Daily Seed needs a connection for the ranked attempt. Practice still works.';
+          play.disabled = true;
+          play.textContent = 'RANKED OFFLINE';
+        } else if (!onlineUser || !onlineProfile) {
+          status.textContent = 'Sign in with an online account to play the ranked Daily Seed. Practice is open to everyone.';
+          play.disabled = true;
+          play.textContent = 'SIGN IN FOR RANKED';
+        } else if (dailyAttempt === null) {
+          status.textContent = 'Checking your attempt for today...';
+          play.disabled = true;
+          play.textContent = 'PLAY RANKED';
+        } else if (dailyAttempt) {
+          const a = dailyAttempt;
+          status.textContent = a.status === 'finished'
+            ? 'Ranked attempt done today: ' + (a.score || 0) + ' pt, floor -' + (a.floor || 1) + '. Come back tomorrow (UTC).'
+            : 'Ranked attempt already used today (run left unfinished). Come back tomorrow (UTC).';
+          play.disabled = true;
+          play.textContent = 'RANKED DONE TODAY';
+        } else {
+          status.textContent = 'Ranked attempt available for ' + onlineProfile.name + '. It is claimed the moment you press play.';
+          play.disabled = dailyBusy;
+          play.textContent = dailyBusy ? 'CLAIMING...' : 'PLAY RANKED';
+        }
+      }
+      function loadDailyLeaderboard() {
+        const box = document.getElementById('dailyLeaderboard');
+        if (!box) return;
+        const dateStr = dailyDateUTC();
+        if (!fbDb) { box.textContent = 'Daily leaderboard unavailable offline.'; return; }
+        box.textContent = 'Loading daily leaderboard...';
+        fbDb.collection('daily').doc(dateStr).collection('entries')
+          .orderBy('score', 'desc').limit(10).get()
+          .then(function (snap) {
+            box.textContent = '';
+            const rows = [];
+            snap.forEach(function (doc) {
+              const d = doc.data() || {};
+              if (d.status !== 'finished') return;
+              rows.push({ name: d.name || 'PLAYER', score: Number(d.score) || 0,
+                floor: Number(d.floor) || 1, me: onlineUser && doc.id === onlineUser.uid });
+            });
+            if (!rows.length) {
+              box.textContent = 'No finished daily runs yet today. Be the first.';
+              return;
+            }
+            rows.forEach(function (r, i) {
+              const row = document.createElement('div');
+              row.className = 'flex justify-between gap-3';
+              const left = document.createElement('span');
+              left.textContent = (i + 1) + '. ' + r.name + (r.me ? ' (you)' : '');
+              if (r.me) left.className = 'text-cyan-200 font-bold';
+              const right = document.createElement('strong');
+              right.className = 'text-[#fde4a6]';
+              right.textContent = r.score + ' pt · -' + r.floor;
+              row.appendChild(left);
+              row.appendChild(right);
+              box.appendChild(row);
+            });
+          })
+          .catch(function (err) {
+            box.textContent = 'Daily leaderboard unreadable: ' + ((err && err.code) || 'network error') +
+              '. The Firestore rules need the daily collection (see REGOLE_FIRESTORE.txt).';
+          });
+      }
+      function refreshDaily() {
+        dailyAttempt = null;
+        paintDaily();
+        loadDailyLeaderboard();
+        if (!fbDb || !onlineUser || !onlineProfile) { paintDaily(); return; }
+        dailyEntryRef(dailyDateUTC()).get()
+          .then(function (snap) {
+            dailyAttempt = snap.exists ? (snap.data() || {}) : false;
+            paintDaily();
+          })
+          .catch(function (err) {
+            dailyAttempt = null;
+            paintDaily();
+            dailyMsg('Could not check today\'s attempt (' + ((err && err.code) || 'error') +
+              '). Check connection and Firestore rules for the daily collection.', false);
+          });
+      }
+      function startDaily(mode) {
+        const dateStr = dailyDateUTC();
+        const seed = dailySeedForDate(dateStr);
+        disconnectNet();
+        document.getElementById('dailyOverlay').classList.add('hidden');
+        document.getElementById('dailyOverlay').classList.remove('flex');
+        startGame(seed);
+        state.dailyMode = mode;
+        state.dailyDate = dateStr;
+        state.dailySeed = seed;
+        state.dailySubmitted = false;
+        loadDailyCrosses(dateStr);
+        log(mode === 'ranked'
+          ? 'DAILY SEED ' + dateStr + ' UTC · ranked attempt. Same dungeon for everyone today.'
+          : 'DAILY SEED ' + dateStr + ' UTC · practice, unranked, no account rewards.', '#67e8f9');
+      }
+      function claimAndStartDaily() {
+        if (dailyBusy) return;
+        if (!fbDb || !onlineUser || !onlineProfile) {
+          dailyMsg('Sign in with an online account first (ACCOUNT in the menu).', false);
+          return;
+        }
+        dailyBusy = true;
+        paintDaily();
+        const dateStr = dailyDateUTC();
+        const ref = dailyEntryRef(dateStr);
+        // Transazione: crea solo se non esiste. Due schede aperte
+        // insieme non possono reclamare due tentativi.
+        fbDb.runTransaction(function (tx) {
+          return tx.get(ref).then(function (snap) {
+            if (snap.exists) {
+              const err = new Error('already-used');
+              err.code = 'daily/already-used';
+              err.entry = snap.data() || {};
+              throw err;
+            }
+            tx.set(ref, {
+              name: onlineProfile.name,
+              // -1: iniziato ma non finito, sotto ogni punteggio vero
+              // nella classifica ordinata per score.
+              score: -1, floor: 1, gold: 0,
+              status: 'started',
+              startedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          });
+        }).then(function () {
+          dailyBusy = false;
+          dailyAttempt = { status: 'started', score: 0, floor: 1 };
+          startDaily('ranked');
+        }).catch(function (err) {
+          dailyBusy = false;
+          if (err && err.code === 'daily/already-used') {
+            dailyAttempt = err.entry || { status: 'started' };
+            dailyMsg('Ranked attempt already used today. Practice is still open.', false);
+          } else {
+            dailyMsg('Could not claim the ranked attempt (' + ((err && err.code) || 'error') +
+              '). Nothing was used up: check connection/rules and retry.', false);
+          }
+          paintDaily();
+          loadDailyLeaderboard();
+        });
+      }
+      // Croci daily condivise: daily/{data}/crosses/{uid},
+      // una per morto ranked. Lettura limitata a 50 documenti
+      // per run daily (ranked e practice), niente listener live.
+      function loadDailyCrosses(dateStr) {
+        state.dailyCrosses = [];
+        if (!fbDb) return;
+        fbDb.collection('daily').doc(dateStr).collection('crosses')
+          .limit(50).get()
+          .then(function (snap) {
+            const rows = [];
+            snap.forEach(function (doc) {
+              const d = doc.data() || {};
+              if (Number.isFinite(d.floor) && Number.isFinite(d.x) && Number.isFinite(d.y))
+                rows.push({ name: d.name || 'PLAYER', floor: d.floor, x: d.x, y: d.y });
+            });
+            if (state.dailyDate === dateStr) state.dailyCrosses = rows;
+          }).catch(function () {});
+      }
+      function saveDailyCross() {
+        if (state.dailyMode !== 'ranked' || !fbDb || !onlineUser || !onlineProfile) return;
+        if (!state.player || state.player.hp > 0) return;
+        const dateStr = state.dailyDate || dailyDateUTC();
+        fbDb.collection('daily').doc(dateStr).collection('crosses').doc(onlineUser.uid)
+          .set({ name: onlineProfile.name, floor: Math.max(1, Math.floor(state.floor || 1)),
+            x: Math.floor(state.player.x), y: Math.floor(state.player.y),
+            createdAt: firebase.firestore.FieldValue.serverTimestamp() })
+          .catch(function () {});
+      }
+      // Chiude il tentativo classificato col punteggio attuale.
+      // Chiamata a morte e anche uscendo al menu a meta' run:
+      // abbandonare non regala un secondo tentativo.
+      function submitDailyScore() {
+        if (state.dailyMode !== 'ranked' || state.dailySubmitted) return;
+        state.dailySubmitted = true;
+        saveDailyCross();
+        if (!fbDb || !onlineUser) return;
+        const dateStr = state.dailyDate || dailyDateUTC();
+        fbDb.collection('daily').doc(dateStr).collection('entries').doc(onlineUser.uid)
+          .update({
+            score: Math.max(0, Math.floor(state.score || 0)),
+            floor: Math.max(1, Math.floor(state.floor || 1)),
+            gold: Math.max(0, Math.floor(state.player ? state.player.gold || 0 : 0)),
+            status: 'finished',
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          })
+          .then(function () {
+            dailyAttempt = { status: 'finished', score: state.score, floor: state.floor };
+          })
+          .catch(function () {
+            // Il tentativo resta consumato sul server anche se
+            // questo aggiornamento fallisce: niente retry gratis.
+          });
+      }
+
       function readEmailField() {
         const email = (document.getElementById('accountEmail').value || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -1173,7 +1481,8 @@
         try { o = JSON.parse(localStorage.getItem(OPTS_KEY)); } catch (e) {}
         return {
           fx: (o && typeof o.fx === 'boolean') ? o.fx : !coarse,
-          pad: (o && typeof o.pad === 'boolean') ? o.pad : false
+          pad: (o && typeof o.pad === 'boolean') ? o.pad : false,
+          dailyCrosses: (o && typeof o.dailyCrosses === 'boolean') ? o.dailyCrosses : true
         };
       })();
       function saveOpts() { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} }
@@ -1193,9 +1502,15 @@
         braziers: [],
         items: [],
         enemies: [],
+        deathCrosses: [], // † co-op: dove e' morto un player, solo questa run
         snow: [],
         logs: [],
-        player: null
+        player: null,
+        dailyMode: null, // 'ranked' | 'practice' | null
+        dailyDate: '',
+        dailySeed: 0,
+        dailySubmitted: false,
+        dailyCrosses: [] // † condivise morti ranked di oggi
       };
 
       function resetPlayer() {
@@ -1211,6 +1526,21 @@
       }
 
       function randomSeed() { return Math.floor(Math.random() * 900000) + 100000; }
+
+      // Drop da kill: nel Daily Seed e' deterministico (seed +
+      // piano + nemico), cosi' il loot e' lo stesso per tutti.
+      // Fuori dal daily resta casuale come sempre.
+      function killDropRoll(enemy) {
+        if (!state.dailyMode) return Math.random();
+        const text = 'brace-drop:' + state.dailySeed + ':' + state.floor + ':' +
+          (enemy.id || (enemy.x + ',' + enemy.y + ',' + enemy.char));
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+          h ^= text.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return mulberry32(h >>> 0)();
+      }
 
       // PRNG deterministico così host e client condividono lo stesso piano
       function mulberry32(a) {
@@ -2058,6 +2388,7 @@
           hostSkin: mySkin().id, hostTrail: myTrail().id, hostLight: myLight().id,
           host: state.player, client: net.allies[1] || null,
           enemies: state.enemies, items: state.items, braziers: state.braziers,
+          deathCrosses: state.deathCrosses,
           events: net.coopEvents
         });
         net.coopEvents = [];
@@ -2077,6 +2408,7 @@
         state.enemies = JSON.parse(JSON.stringify(data.enemies || []));
         state.items = JSON.parse(JSON.stringify(data.items || []));
         state.braziers = JSON.parse(JSON.stringify(data.braziers || []));
+        if (Array.isArray(data.deathCrosses)) state.deathCrosses = JSON.parse(JSON.stringify(data.deathCrosses));
         if (Array.isArray(data.players) && data.players.length) {
           let first = null;
           for (const entry of data.players) {
@@ -2127,6 +2459,15 @@
       // deathEnds = una caduta chiude la run per tutti (classico);
       // altrimenti si continua finche' uno e' vivo, e i morti
       // respawnano al piano dopo se la regola e' attiva.
+      // † sul punto esatto della morte co-op, colore del player.
+      // Resta per tutta la run e si disegna sul suo piano; NON e'
+      // l'echo casuale rimosso: nasce solo da una morte vera.
+      function addDeathCross(slot, p) {
+        if (!p) return;
+        const exists = state.deathCrosses.some(c =>
+          c.slot === slot && c.floor === state.floor && c.x === p.x && c.y === p.y);
+        if (!exists) state.deathCrosses.push({ slot: slot, x: p.x, y: p.y, floor: state.floor });
+      }
       function checkCoopDeath() {
         if (!isCoopHost() || race.done) return false;
         const team = coopTeam();
@@ -2134,6 +2475,7 @@
         for (const m of team) {
           if (m.p.hp <= 0) {
             m.p.hp = 0;
+            addDeathCross(m.slot, m.p);
             if (!net.deadSlots[m.slot]) {
               net.deadSlots[m.slot] = true;
               newlyDead = m;
@@ -2201,7 +2543,7 @@
               teamLog(e.name + ' defeated! The stairs are unsealed!', '#fde047', 'kill', null);
             } else {
               teamLog(actorTag + ': ' + e.name + ' eliminated. +' + e.xp + ' XP.', '#fde047', 'kill', slot);
-              const drop = Math.random();
+              const drop = killDropRoll(e);
               const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
               state.items.push({ x: e.x, y: e.y, type: dropType,
                 val: dropType === 'gold' ? 10 + state.floor * 5 : 1,
@@ -2680,7 +3022,7 @@
                 state.score += 300;
               } else {
                 log(`${e.name} eliminated. +${e.xp} XP.`, '#fde047');
-                const drop = Math.random();
+                const drop = killDropRoll(e);
                 const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
                 state.items.push({ x: e.x, y: e.y, type: dropType,
                   val: dropType === 'gold' ? 10 + state.floor * 5 : 1,
@@ -2856,7 +3198,7 @@
               if (spawned >= 2) break;
               const sx = boss.x + dx, sy = boss.y + dy;
               if (state.map[sy] && state.map[sy][sx] === FLOOR && !isOccupied(sx, sy)) {
-                state.enemies.push(createEnemyInstance(ENEMIES[0], sx, sy, state.floor, Math.random));
+                state.enemies.push(createEnemyInstance(ENEMIES[0], sx, sy, state.floor, state.dailyMode ? mulberry32(state.dailySeed + state.floor * 104729 + spawned * 1299709) : Math.random));
                 spawned++;
               }
             }
@@ -2961,6 +3303,17 @@
             state.over = true;
             const saved = saveStats(state.score, state.floor, p.gold, tag);
             finishRunOnAccount(false);
+            submitDailyScore();
+            const goDailyRow = document.getElementById('goDailyRow');
+            if (state.dailyMode) {
+              goDailyRow.classList.remove('hidden');
+              goDailyRow.classList.add('flex');
+              document.getElementById('goDaily').textContent =
+                (state.dailyMode === 'ranked' ? 'RANKED ' : 'PRACTICE ') + state.score + ' pt';
+            } else {
+              goDailyRow.classList.add('hidden');
+              goDailyRow.classList.remove('flex');
+            }
             document.getElementById('goFloor').textContent = `-${state.floor}`;
             document.getElementById('goGold').textContent = p.gold;
             document.getElementById('goScore').textContent = state.score;
@@ -3299,6 +3652,7 @@
         }
         if (net.mode === 'coop' && net.role === 'host' && net.allies[slot]) {
           net.allies[slot].hp = 0;
+          addDeathCross(slot, net.allies[slot]);
           teamLog(tag + ' disconnected and has fallen.', '#f87171', 'death', -1);
           if (net.rules.deathEnds) {
             // Caduta = fine run, anche da disconnessione.
@@ -3627,6 +3981,33 @@
           }
         }
 
+        // † daily condivise: dove sono morti i ranked di oggi.
+        // Solo caselle visibili, opzione DAILY CROSSES in pausa.
+        if (state.dailyMode && opts.dailyCrosses) {
+          for (const c of state.dailyCrosses) {
+            if (c.floor !== state.floor || !onScreen(c.x, c.y)) continue;
+            if (!(state.visible[c.y] && state.visible[c.y][c.x])) continue;
+            clearCell(c.x, c.y);
+            ctx.fillStyle = '#fda4af';
+            ctx.globalAlpha = 0.85;
+            ctx.fillText('†', screenX(c.x), screenY(c.y));
+            ctx.globalAlpha = 1;
+          }
+        }
+        // † dei caduti co-op sul punto della morte, colore slot.
+        // Sotto i vivi: chi ci passa sopra si vede sopra la croce.
+        if (net.mode === 'coop') {
+          for (const c of state.deathCrosses) {
+            if (c.floor !== state.floor) continue;
+            if (!onScreen(c.x, c.y)) continue;
+            clearCell(c.x, c.y);
+            ctx.fillStyle = playerColor(c.slot);
+            ctx.globalAlpha = 0.8;
+            ctx.fillText('†', screenX(c.x), screenY(c.y));
+            ctx.globalAlpha = 1;
+          }
+        }
+
         // Altri giocatori (co-op e gara): ognuno col simbolo
         // della sua skin e il colore del suo slot (P1 crema,
         // P2 azzurro, P3 verde, P4 rosa/viola), uguale su
@@ -3639,10 +4020,16 @@
           const rx = screenX(r.x), ry = screenY(r.y);
           clearCell(r.x, r.y);
           if (r.hp <= 0) {
-            ctx.fillStyle = playerColor(r.slot);
-            ctx.globalAlpha = 0.55;
-            ctx.fillText('†', rx, ry);
-            ctx.globalAlpha = 1;
+            // La † persistente e' gia' disegnata sopra; questo e'
+            // solo il fallback con un host vecchio senza crosses.
+            const hasCross = state.deathCrosses.some(c =>
+              c.slot === r.slot && c.floor === state.floor);
+            if (!hasCross) {
+              ctx.fillStyle = playerColor(r.slot);
+              ctx.globalAlpha = 0.55;
+              ctx.fillText('†', rx, ry);
+              ctx.globalAlpha = 1;
+            }
             continue;
           }
           spawnDust('remote' + r.slot, r.x, r.y, trailById(r.trail));
@@ -3663,7 +4050,11 @@
           drawDust(dt);
           drawPowerHalos(px2, py2, state.player);
           ctx.fillStyle = myPlayerColor();
-          ctx.fillText(state.player.hp <= 0 && net.mode === 'coop' ? '†' : skin.char, px2, py2);
+          const myCross = net.mode === 'coop' && state.deathCrosses.some(c =>
+            c.slot === (net.mySlot == null ? 0 : net.mySlot) && c.floor === state.floor);
+          if (!(state.player.hp <= 0 && myCross)) {
+            ctx.fillText(state.player.hp <= 0 && net.mode === 'coop' ? '†' : skin.char, px2, py2);
+          }
         } else {
           drawDust(dt);
         }
@@ -3720,11 +4111,17 @@
         tryAutoFullscreen();
         runCounted = false;
         raceCounted = false;
+        state.dailyMode = null;
+        state.dailyDate = '';
+        state.dailySeed = 0;
+        state.dailySubmitted = false;
+        state.dailyCrosses = [];
         state.started = true;
         state.over = false;
         state.floor = 1;
         state.score = 0;
         state.logs = [];
+        state.deathCrosses = [];
         state.player = resetPlayer();
         dustParticles = [];
         for (const k in dustTrack) delete dustTrack[k];
@@ -3837,6 +4234,18 @@
         // TRY AGAIN vale solo da solo: in multiplayer chi muore
         // non puo' respawnare dentro la stessa gara.
         if (net.paired && net.goal) return;
+        if (state.dailyMode) {
+          // Dopo il daily si riprova solo in pratica: il
+          // tentativo classificato di oggi e' uno solo.
+          const seed = state.dailySeed || dailySeedForDate(dailyDateUTC());
+          const dateStr = state.dailyDate || dailyDateUTC();
+          startGame(seed);
+          state.dailyMode = 'practice';
+          state.dailyDate = dateStr;
+          state.dailySeed = seed;
+          log('DAILY SEED practice, unranked.', '#67e8f9');
+          return;
+        }
         startGame();
       });
 
@@ -3870,6 +4279,9 @@
           if (!window.confirm('Back to the menu? The current run will be lost.')) return;
         }
         closePause();
+        // Uscire a meta' daily classificato chiude il tentativo
+        // col punteggio attuale.
+        submitDailyScore();
         state.started = false;
         state.over = false;
         gameOverOverlay.classList.add('hidden');
@@ -3899,6 +4311,17 @@
       }
       document.getElementById('btnAccount').addEventListener('click', openAccount);
       document.getElementById('btnAccountBack').addEventListener('click', closeAccount);
+      document.getElementById('btnAccountSettings').addEventListener('click', () => {
+        const box = document.getElementById('accountSettingsBox');
+        const open = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !open);
+        box.classList.toggle('flex', open);
+      });
+      document.getElementById('btnAccountShop').addEventListener('click', () => {
+        accountOverlay.classList.add('hidden');
+        accountOverlay.classList.remove('flex');
+        document.getElementById('btnShop').click();
+      });
       // Crea o accede prima online. Se la rete manca si ripiega
       // sul profilo locale di riserva, cosi' si gioca lo stesso.
       function createLocalAccount(form) {
@@ -4297,7 +4720,13 @@
         reauth
           .then(function () {
             if (!fbDb) return Promise.resolve();
-            return fbDb.collection('players').doc(user.uid).delete();
+            // Via anche il tentativo daily di oggi, poi il profilo.
+            return fbDb.collection('daily').doc(dailyDateUTC())
+              .collection('entries').doc(user.uid).delete()
+              .catch(function () {})
+              .then(function () {
+                return fbDb.collection('players').doc(user.uid).delete();
+              });
           })
           .then(function () { return user.delete(); })
           .then(function () {
@@ -4385,6 +4814,23 @@
         leaderboardOverlay.classList.remove('flex');
         startOverlay.classList.remove('hidden');
       });
+
+      // Daily Seed: schermata sua dal menu principale.
+      const dailyOverlay = document.getElementById('dailyOverlay');
+      document.getElementById('btnDaily').addEventListener('click', () => {
+        startOverlay.classList.add('hidden');
+        dailyOverlay.classList.remove('hidden');
+        dailyOverlay.classList.add('flex');
+        dailyMsg('', true);
+        refreshDaily();
+      });
+      document.getElementById('btnDailyBack').addEventListener('click', () => {
+        dailyOverlay.classList.add('hidden');
+        dailyOverlay.classList.remove('flex');
+        startOverlay.classList.remove('hidden');
+      });
+      document.getElementById('btnDailyPlay').addEventListener('click', claimAndStartDaily);
+      document.getElementById('btnDailyPractice').addEventListener('click', () => startDaily('practice'));
 
       // Shop cosmetici: monete accumulate sull'account.
       // Online salva su Firebase, locale sul dispositivo.
@@ -4537,6 +4983,8 @@
           closeAccount();
         } else if (!leaderboardOverlay.classList.contains('hidden')) {
           document.getElementById('btnLeaderboardBack').click();
+        } else if (!dailyOverlay.classList.contains('hidden')) {
+          document.getElementById('btnDailyBack').click();
         } else if (!shopOverlay.classList.contains('hidden')) {
           document.getElementById('btnShopBack').click();
         } else if (!creditsOverlay.classList.contains('hidden')) {
@@ -4651,6 +5099,8 @@
       // Opzioni: FX e PAD
       const btnFx = document.getElementById('btnFx');
       const btnPad = document.getElementById('btnPad');
+      const btnCrosses = [document.getElementById('btnDailyCrossesPause'),
+        document.getElementById('btnDailyCrossesDaily')].filter(Boolean);
       const dpadEl = document.getElementById('dpad');
       function applyOpts() {
         btnFx.textContent = opts.fx ? 'FX: ON' : 'FX: OFF';
@@ -4658,9 +5108,11 @@
         btnPad.textContent = opts.pad ? 'PAD: ON' : 'PAD: OFF';
         btnPad.style.opacity = opts.pad ? '1' : '0.6';
         dpadEl.style.display = opts.pad ? '' : 'none';
+        btnCrosses.forEach(b => { b.textContent = opts.dailyCrosses ? 'DAILY CROSSES: ON' : 'DAILY CROSSES: OFF'; b.style.opacity = opts.dailyCrosses ? '1' : '0.6'; });
       }
       btnFx.addEventListener('click', () => { opts.fx = !opts.fx; saveOpts(); applyOpts(); });
       btnPad.addEventListener('click', () => { opts.pad = !opts.pad; saveOpts(); applyOpts(); });
+      btnCrosses.forEach(b => b.addEventListener('click', () => { opts.dailyCrosses = !opts.dailyCrosses; saveOpts(); applyOpts(); }));
       applyOpts();
 
       // Controllo touch: tocchi una zona dello schermo e il
@@ -4800,10 +5252,15 @@
         '<p>Every 5 floors there is a boss (' + C('#fb923c', '炎') + ' Ember Devourer, ' + C('#38bdf8', '音') + ' Echo Sovereign, ' + C('#e879f9', '氷') + ' Frost Heart' + ') near the stairs, which stay ' + C('#fff', 'sealed') + ' until you defeat it. Its health bar shows up top.</p>' +
         '<p>The boss <b>marks the tiles</b> it will hit: next turn it really hits there, so move. At half health it goes enraged.</p>' +
         '<p>Defeated, it gives gold, +2 potions and +2 oil.</p>' },
+      { t: 'DAILY SEED', h:
+        '<p>From the menu press ' + C('#67e8f9', 'DAILY SEED') + ': every day (UTC) everyone gets the <b>same map and the same floor loot</b>, generated from that date.</p>' +
+        '<p>With an online account you get <b>one ranked attempt per day</b>: it is claimed when you press ' + C('#fff', 'PLAY RANKED') + ', so quitting or closing the page uses it up. Your score goes on the separate daily top 10.</p>' +
+        '<p>A pink † marks where a ranked player died today on that floor. Turn it off with ' + C('#fff', 'DAILY CROSSES') + ' in pause or here in the Daily menu.</p>' +
+        '<p>After that, ' + C('#fff', 'PRACTICE') + ' lets you replay today\'s dungeon unranked, with no account points or coins. A new seed arrives at midnight UTC.</p>' },
       { t: 'MULTIPLAYER AND RACE', h:
         '<p>From the menu press ' + C('#fff', 'MULTIPLAYER') + '. One player presses ' + C('#fff', 'CREATE ROOM') + ' and sends the code (like K7X2) to up to 3 friends; they press ' + C('#fff', 'JOIN ROOM') + ' and type it. Lobby: ' + C('#fde4a6', 'P1 cream') + ', ' + C('#67e8f9', 'P2 azure') + ', ' + C('#4ade80', 'P3 green') + ', ' + C('#e879f9', 'P4 pink') + ', everyone with their skin symbol. Guests press ' + C('#fff', 'READY') + ', the host sets the ' + C('#fff', 'GAME RULES') + ' (respawn on the next floor on/off, death ends the run or continue) and presses ' + C('#fff', 'START GAME') + '. Same map for everyone.</p>' +
         '<p>The host picks ' + C('#fff', 'RACE') + ' (up to 4, first to the goal floor or last one standing; each plays in their own world, you cannot hit each other) or ' + C('#67e8f9', 'CO-OP') + ': slow real time, monsters move every half second and chase the nearest player, loot and XP are shared, you descend together. The host is the brain of the run, guests only send movements.</p>' +
-        '<p>With respawn on, fallen co-op players come back on the next floor at half health. With death set to continue, the team fights on while someone is alive.</p>' }
+        '<p>With respawn on, fallen co-op players come back on the next floor at half health. With death set to continue, the team fights on while someone is alive. A † in the fallen player color marks the exact tile where they died, for the rest of that floor.</p>' }
     ];
 
     var modal = document.getElementById('tutModal');
