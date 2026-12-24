@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title class="notranslate" translate="no">BRACE</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -228,23 +229,6 @@
       bottom: calc(86px + env(safe-area-inset-bottom));
     }
 
-    /* Google Translate: selettore discreto in basso a sinistra,
-       niente banner in alto che sposta il gioco. */
-    #google_translate_element {
-      position: fixed; z-index: 60;
-      left: max(8px, env(safe-area-inset-left));
-      bottom: calc(82px + env(safe-area-inset-bottom));
-      opacity: 0.55; transition: opacity 0.2s;
-    }
-    #google_translate_element:hover, #google_translate_element:focus-within { opacity: 1; }
-    #google_translate_element .goog-te-gadget { font-size: 0; color: transparent; }
-    #google_translate_element select {
-      background: #0a0608; color: #fde4a6;
-      border: 1px solid rgba(245,190,95,0.35); border-radius: 8px;
-      font-size: 11px; padding: 3px 4px; max-width: 130px; cursor: pointer;
-    }
-    .goog-te-banner-frame.skiptranslate { display: none !important; }
-    body { top: 0 !important; }
   </style>
 </head>
 <body class="flex flex-col h-screen w-screen bg-[#050507]">
@@ -4935,36 +4919,5 @@
   })();
   </script>
 
-  <!-- traduzione automatica Google: pagina base inglese,
-       lingua del browser applicata da sola al primo avvio -->
-  <div id="google_translate_element" class="notranslate" title="Language"></div>
-  <script>
-  (function () {
-    // Se l'utente ha gia' scelto una lingua nel selettore,
-    // Google l'ha salvata nel cookie googtrans: non toccarla.
-    // Altrimenti imposta la lingua del browser (inglese = base).
-    try {
-      if (!/(^|;\s*)googtrans=/.test(document.cookie)) {
-        var nav = (navigator.language || 'en').toLowerCase();
-        var lang = nav.split('-')[0];
-        if (nav.indexOf('zh-tw') === 0 || nav.indexOf('zh-hk') === 0) lang = 'zh-TW';
-        else if (lang === 'zh') lang = 'zh-CN';
-        else if (lang === 'he') lang = 'iw';
-        else if (lang === 'fil') lang = 'tl';
-        if (/^[a-z]{2,3}(-[A-Z]{2})?$/.test(lang) && lang !== 'en') {
-          document.cookie = 'googtrans=/en/' + lang + '; path=/';
-        }
-      }
-    } catch (e) {}
-    window.googleTranslateElementInit = function () {
-      new google.translate.TranslateElement({
-        pageLanguage: 'en',
-        autoDisplay: false,
-        layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-      }, 'google_translate_element');
-    };
-  })();
-  </script>
-  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>
