@@ -354,7 +354,7 @@
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-neutral-400">MODE (chosen by the room host)</label>
-          <button id="btnMode" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">RACE: one against the other</button>
+          <button id="btnMode" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">RACE: up to 4 players</button>
         </div>
         <div id="goalRow" class="flex flex-col gap-1.5">
           <label class="text-neutral-400">RACE GOAL (chosen by the room host)</label>
@@ -379,21 +379,17 @@
         <div class="text-center">
           <div class="text-neutral-500 tracking-[0.2em] text-[10px]">ROOM CODE</div>
           <div id="lobbyCode" class="notranslate text-[#fde4a6] font-extrabold tracking-[0.3em] text-2xl mt-1" translate="no">····</div>
-          <div class="text-neutral-500 mt-1">Send it to the other player.</div>
+          <div class="text-neutral-500 mt-1">Send it to up to 3 other players.</div>
           <div id="lobbyMode" class="text-cyan-300 font-bold mt-1">RACE</div>
         </div>
-        <div class="flex flex-col gap-2 border-y border-neutral-800 py-3">
-          <div class="flex justify-between items-center">
-            <span id="lobbyMe" class="text-white font-bold">YOU</span>
-            <span id="lobbyMeReady" class="text-neutral-400">not ready</span>
-          </div>
-          <div class="flex justify-between items-center">
-            <span id="lobbyOther" class="text-cyan-300 font-bold">OTHER PLAYER</span>
-            <span id="lobbyOtherReady" class="text-neutral-400">waiting...</span>
-          </div>
+        <div id="lobbyPlayers" class="flex flex-col gap-2 border-y border-neutral-800 py-3"></div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-neutral-400">GAME RULES (host)</label>
+          <button id="btnRuleRespawn" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">RESPAWN NEXT FLOOR: ON</button>
+          <button id="btnRuleDeath" class="btn-amber py-2 rounded-xl font-bold cursor-pointer">DEATH: CONTINUE</button>
         </div>
         <div id="netStatus" class="text-[11px] text-neutral-300 bg-[#050507] border border-neutral-800 rounded-lg p-2.5 min-h-[42px] text-center">
-          Waiting for the other player.
+          Waiting for players.
         </div>
         <button id="btnReady" class="w-full py-3.5 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">READY</button>
         <button id="btnLobbyBack" class="w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer border border-neutral-700 text-neutral-300 hover:border-red-400 hover:text-red-300">BACK</button>
@@ -670,23 +666,29 @@
         mode: null, // 'race' oppure 'coop'
         role: null, // 'host' | 'client' | null
         roomCode: '',
-        remote: null, // { tag, x, y, floor, hp, oil }
+        remote: null, // primo altro giocatore (compatibilita')
+        mySlot: null, // 0 host P1, 1..3 ospiti P2..P4
+        peers: {}, // slot -> {tag,skin,trail,light,ready,remote,connected}
+        rules: { respawn: true, deathEnds: false },
         myReady: false, // ho premuto PRONTO in lobby
-        otherReady: false, // l'altro ha premuto PRONTO
+        otherReady: false, // compatibilita': primo ospite pronto
         otherTag: '', otherSkin: 'base', otherTrail: 'none', otherLight: 'base',
         lobbyStarted: false, // partita gia' partita dalla lobby
         lastSync: 0,
         // Co-op tempo reale lento: l'host e' l'unico cervello.
         // ally e' il personaggio dell'ospite simulato dall'host,
         // coopTimer muove i mostri, i cooldown evitano lo spam.
-        ally: null,
+        ally: null, // compatibilita': alleato slot 1
+        allies: {}, // slot ospite -> personaggio simulato dall'host
+        deadSlots: {}, // slot gia' annunciati morti in co-op
         coopTimer: null,
         coopTickCount: 0,
         coopEvents: [],
         snapSeq: 0,
         lastSnapSeq: 0,
         lastActionAt: 0,
-        lastClientActionAt: 0
+        lastClientActionAt: 0,
+        lastIntentAt: {} // cooldown anti-spam per slot
       };
 
       function loadSave() {
@@ -1430,15 +1432,48 @@
       // per l'alleato. Se tutti e due scelgono lo stesso
       // simbolo, li distingue il colore. In singolo il
       // personaggio resta bianco come prima.
-      const PLAYER_COLORS = { host: '#fde4a6', client: '#67e8f9' };
-      function playerColor(role) {
-        return role === 'client' ? PLAYER_COLORS.client : PLAYER_COLORS.host;
+      // P1 crema, P2 azzurro, P3 verde, P4 rosa/viola.
+      const PLAYER_COLORS = ['#fde4a6', '#67e8f9', '#4ade80', '#e879f9'];
+      function playerColor(slotOrRole) {
+        if (slotOrRole === 'host') return PLAYER_COLORS[0];
+        if (slotOrRole === 'client') return PLAYER_COLORS[1];
+        const i = Math.max(0, Math.min(3, slotOrRole | 0));
+        return PLAYER_COLORS[i];
       }
       function myPlayerColor() {
-        return net.paired ? playerColor(net.role) : '#ffffff';
+        return net.role ? playerColor(net.mySlot == null ? (net.role === 'host' ? 0 : 1) : net.mySlot) : '#ffffff';
       }
-      function remotePlayerColor() {
-        return playerColor(net.role === 'client' ? 'host' : 'client');
+      function remotePlayerColor(slot) {
+        if (slot != null) return playerColor(slot);
+        const first = remotePlayers()[0];
+        return first ? playerColor(first.slot) : playerColor(net.role === 'client' ? 0 : 1);
+      }
+      // Tutti gli altri giocatori con uno stato noto (co-op e gara).
+      function remotePlayers() {
+        const out = [];
+        for (const k of Object.keys(net.peers)) {
+          const slot = parseInt(k, 10);
+          const peer = net.peers[k];
+          if (slot === net.mySlot || !peer || !peer.remote) continue;
+          out.push(Object.assign({ slot: slot }, peer.remote));
+        }
+        if (!out.length && net.remote) {
+          out.push(Object.assign({ slot: net.role === 'client' ? 0 : 1 }, net.remote));
+        }
+        return out.sort((a, b) => a.slot - b.slot);
+      }
+      function peerInfo(slot) {
+        if (!net.peers[slot]) {
+          net.peers[slot] = { tag: '', skin: 'base', trail: 'none', light: 'base', ready: false, remote: null, connected: true };
+        }
+        return net.peers[slot];
+      }
+      function playerCount() {
+        return 1 + Object.keys(net.peers).filter(k => parseInt(k, 10) !== net.mySlot && net.peers[k].connected !== false).length;
+      }
+      function rulesText() {
+        return 'respawn ' + (net.rules.respawn && !net.rules.deathEnds ? 'next floor' : 'off') +
+          ', death ' + (net.rules.deathEnds ? 'ends the run' : 'continue');
       }
       // Aloni power-up: cerchi pulsanti attorno al personaggio,
       // uno per power-up attivo (Rage rosso, Shield blu, Freeze
@@ -1544,13 +1579,13 @@
           Math.max(acc ? acc.bestScore : saved.bestScore, state.score);
 
         const badge = document.getElementById('p2Badge');
-        if (net.remote && net.remote.floor === state.floor) {
+        const othersHere = remotePlayers().filter(r => r.floor === state.floor);
+        if (othersHere.length) {
           badge.classList.add('p2-on');
-          // L'altro e' P1 crema se sono l'ospite, P2 azzurro
-          // se sono l'host: etichetta e colore seguono il ruolo.
-          badge.childNodes[0].textContent = net.role === 'client' ? 'P1 ' : 'P2 ';
-          badge.style.color = remotePlayerColor();
-          document.getElementById('hudP2Hp').textContent = Math.max(0, Math.round(net.remote.hp));
+          badge.childNodes[0].textContent = othersHere.map(r =>
+            'P' + (r.slot + 1) + ' ' + Math.max(0, Math.round(r.hp || 0))).join('  ') + ' ';
+          badge.style.color = playerColor(othersHere[0].slot);
+          document.getElementById('hudP2Hp').textContent = '';
         } else {
           badge.classList.remove('p2-on');
         }
@@ -1581,8 +1616,14 @@
       }
 
       function isOccupied(x, y) {
-        if (state.player.x === x && state.player.y === y) return true;
-        if (net.remote && net.remote.floor === state.floor && net.remote.x === x && net.remote.y === y) return true;
+        if (state.player && state.player.x === x && state.player.y === y && state.player.hp > 0) return true;
+        if (net.allies) {
+          for (const k of Object.keys(net.allies)) {
+            const a = net.allies[k];
+            if (a && a.hp > 0 && a.x === x && a.y === y) return true;
+          }
+        }
+        if (remotePlayers().some(r => r.floor === state.floor && r.hp > 0 && r.x === x && r.y === y)) return true;
         return state.enemies.some(e => e.x === x && e.y === y);
       }
 
@@ -1794,10 +1835,13 @@
         state.enemies.forEach((e, i) => { if (!e.id) e.id = 'e' + state.floor + '-' + i + '-' + e.x + '-' + e.y; });
         state.items.forEach((it, i) => { if (!it.id) it.id = 'i' + state.floor + '-' + i + '-' + it.x + '-' + it.y + '-' + it.type; });
         state.braziers.forEach((b, i) => { if (!b.id) b.id = 'b' + state.floor + '-' + i + '-' + b.x + '-' + b.y; });
-        // In co-op l'ospite parte di fianco all'host, non sopra.
+        // In co-op ogni ospite parte di fianco all'host, in una
+        // direzione diversa per slot, non sopra gli altri.
         if (net.mode === 'coop' && net.role === 'client') {
           const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
-          for (const [ox, oy] of dirs) {
+          const start = Math.max(0, (net.mySlot || 1) - 1);
+          for (let di = 0; di < dirs.length; di++) {
+            const [ox, oy] = dirs[(start + di) % dirs.length];
             const tx = state.player.x + ox, ty = state.player.y + oy;
             if (state.map[ty] && state.map[ty][tx] !== WALL && !state.enemies.some(e => e.x === tx && e.y === ty)) {
               state.player.x = tx; state.player.y = ty; break;
@@ -1856,10 +1900,12 @@
 
         addLightSource(p.x, p.y, radius, 1.0, myLight().id);
 
-        // Lanterna dell'alleato P2 sullo stesso piano
-        if (net.remote && net.remote.floor === state.floor) {
-          const rRatio = Math.max(0, (net.remote.oil || 50) / 100);
-          addLightSource(net.remote.x, net.remote.y, 4.5 + rRatio * 5.5, 0.85, lightById(net.remote.light).id);
+        // Lanterne degli alleati sullo stesso piano, ognuno
+        // col colore della sua luce.
+        for (const r of remotePlayers()) {
+          if (r.floor !== state.floor || r.hp <= 0) continue;
+          const rRatio = Math.max(0, (r.oil || 50) / 100);
+          addLightSource(r.x, r.y, 4.5 + rRatio * 5.5, 0.85, lightById(r.light).id);
         }
 
         for (const b of state.braziers) {
@@ -1872,11 +1918,11 @@
       }
 
       function sendNet(payload) {
-        if (!net.conn || net.conn.readyState !== 1 || !net.paired) return;
+        if (!net.conn || net.conn.readyState !== 1) return;
         try { net.conn.send(JSON.stringify(payload)); } catch (e) {}
       }
 
-      function isCoop() { return net.mode === 'coop' && net.paired; }
+      function isCoop() { return net.mode === 'coop' && (net.paired || net.lobbyStarted); }
 
       // ===== Co-op tempo reale lento, host cervello unico =====
       // Solo l'host simula mostri, loot, danni, piano e morte.
@@ -1912,15 +1958,33 @@
       // run buona, rara dopo una run profonda o tante run, e
       // leggendaria solo per chi gioca davvero tanto.
 
-      // Risorsa raccolta in co-op: la ricevono entrambi, ognuno
-      // nel suo inventario personale. Il punteggio oro conta una
-      // volta sola, fuori da qui. Ritorna la definizione se e'
-      // un power-up, cosi' il chiamante puo' scrivere il log.
-      function grantCoopItem(actor, other, it) {
-        const players = other ? [actor, other] : [actor];
+      // Squadra co-op vista dall'host: slot 0 = host (state.player),
+      // slot 1..3 = ospiti simulati in net.allies. Tag e cosmetici
+      // arrivano dalla lobby (net.peers).
+      function coopTeam() {
+        const team = [{ slot: 0, p: state.player, tag: myTag(),
+          skin: mySkin().id, trail: myTrail().id, light: myLight().id }];
+        for (const k of Object.keys(net.allies).sort()) {
+          const slot = parseInt(k, 10);
+          const peer = net.peers[slot] || {};
+          team.push({ slot: slot, p: net.allies[slot],
+            tag: peer.tag || ('P' + (slot + 1)),
+            skin: peer.skin || 'base', trail: peer.trail || 'none', light: peer.light || 'base' });
+        }
+        return team;
+      }
+      function coopMember(slot) {
+        return coopTeam().find(m => m.slot === slot) || null;
+      }
+
+      // Risorsa raccolta in co-op: la ricevono tutti, ognuno nel
+      // suo inventario personale. Il punteggio oro conta una volta
+      // sola, fuori da qui. Ritorna la definizione se e' un power-up.
+      function grantCoopItem(actor, it) {
+        const players = coopTeam().map(m => m.p);
         if (POWERUPS[it.type]) {
           let def = null;
-          for (const pl of players) def = activatePower(pl, it.type);
+          for (const pl of players) if (pl.hp > 0) def = activatePower(pl, it.type);
           return def;
         }
         for (const pl of players) {
@@ -1931,52 +1995,84 @@
         return null;
       }
 
-      // Messaggio di squadra: l'host lo vede subito, l'ospite lo
-      // riceve dentro il prossimo snapshot.
-      function teamLog(msg, color, clientSfx) {
+      // Messaggio di squadra: l'host lo vede subito, gli ospiti lo
+      // ricevono nel prossimo snapshot. sfxTo = slot che deve
+      // sentire il suono (null = tutti, -1 = nessuno).
+      function teamLog(msg, color, sfx, sfxTo) {
         log(msg, color);
-        net.coopEvents.push({ msg: msg, color: color || '#d4d4d8', sfx: clientSfx || '' });
-        if (net.coopEvents.length > 12) net.coopEvents.shift();
+        net.coopEvents.push({ msg: msg, color: color || '#d4d4d8',
+          sfx: sfx || '', to: (sfxTo === undefined ? null : sfxTo) });
+        if (net.coopEvents.length > 16) net.coopEvents.shift();
       }
 
-      // L'host tiene net.remote allineato all'alleato, cosi'
-      // disegno, luce e collisioni vedono la posizione vera.
-      function mirrorAllyRemote() {
-        if (!net.ally) return;
-        net.remote = {
-          tag: net.otherTag || 'P2', x: net.ally.x, y: net.ally.y,
-          floor: state.floor, hp: net.ally.hp, oil: net.ally.oil,
-          score: state.score, dead: net.ally.hp <= 0, started: true,
-          skin: net.otherSkin || 'base', trail: net.otherTrail || 'none',
-          light: net.otherLight || 'base', power: net.ally.power
-        };
+      // L'host tiene net.peers/net.remote allineati agli alleati,
+      // cosi' disegno, luce e collisioni vedono le posizioni vere.
+      function mirrorAlliesRemote() {
+        let first = null;
+        for (const m of coopTeam()) {
+          if (m.slot === 0) continue;
+          const remote = {
+            slot: m.slot, tag: m.tag, x: m.p.x, y: m.p.y,
+            floor: state.floor, hp: m.p.hp, oil: m.p.oil,
+            score: state.score, dead: m.p.hp <= 0, started: true,
+            skin: m.skin, trail: m.trail, light: m.light, power: m.p.power
+          };
+          peerInfo(m.slot).remote = remote;
+          if (!first) first = remote;
+        }
+        net.remote = first;
+        net.ally = net.allies[1] || null;
+        const p1 = net.peers[1];
+        if (p1) {
+          net.otherTag = p1.tag || net.otherTag;
+          net.otherSkin = p1.skin; net.otherTrail = p1.trail; net.otherLight = p1.light;
+        }
       }
+      function mirrorAllyRemote() { mirrorAlliesRemote(); }
 
-      function placeAllyNearHost() {
-        if (!net.ally) return;
-        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
-        net.ally.x = state.player.x; net.ally.y = state.player.y;
-        for (const [ox, oy] of dirs) {
-          const tx = state.player.x + ox, ty = state.player.y + oy;
-          if (state.map[ty] && state.map[ty][tx] !== WALL &&
-              !state.enemies.some(e => e.x === tx && e.y === ty)) {
-            net.ally.x = tx; net.ally.y = ty; break;
+      // Piazza gli alleati intorno all'host, ognuno su una casella
+      // libera diversa. I morti con respawn attivo tornano qui.
+      function placeAlliesNearHost(reviveDead) {
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1],[2,0],[-2,0],[0,2],[0,-2]];
+        const taken = new Set([state.player.x + ',' + state.player.y]);
+        for (const m of coopTeam()) {
+          if (m.slot === 0) continue;
+          if (m.p.hp <= 0 && reviveDead) {
+            m.p.hp = Math.max(1, Math.round(m.p.maxHp / 2));
+            m.p.oil = Math.max(m.p.oil, Math.round(m.p.maxOil / 2));
+            delete net.deadSlots[m.slot];
+            teamLog(m.tag + ' respawns on floor -' + state.floor + '!', playerColor(m.slot), 'levelup', m.slot);
+          }
+          m.p.x = state.player.x; m.p.y = state.player.y;
+          for (const [ox, oy] of dirs) {
+            const tx = state.player.x + ox, ty = state.player.y + oy;
+            if (taken.has(tx + ',' + ty)) continue;
+            if (state.map[ty] && state.map[ty][tx] !== WALL &&
+                !state.enemies.some(e => e.x === tx && e.y === ty)) {
+              m.p.x = tx; m.p.y = ty; taken.add(tx + ',' + ty); break;
+            }
           }
         }
-        mirrorAllyRemote();
+        mirrorAlliesRemote();
       }
+      function placeAllyNearHost() { placeAlliesNearHost(false); }
 
-      // Snapshot completo dall'host all'ospite: e' la verita'.
+      // Snapshot completo dall'host a tutti gli ospiti: e' la verita'.
+      // host/client restano per i client vecchi a 2 giocatori.
       function sendCoopSnapshot() {
-        if (!isCoopHost() || !net.ally) return;
-        mirrorAllyRemote();
+        if (!isCoopHost()) return;
+        mirrorAlliesRemote();
         net.snapSeq++;
+        const team = coopTeam();
         sendNet({
           type: 'coop_snapshot', seq: net.snapSeq,
           floor: state.floor, score: state.score, over: state.over,
-          hostTag: myTag(), clientTag: net.otherTag || 'P2',
+          rules: net.rules,
+          players: team.map(m => ({ slot: m.slot, tag: m.tag, skin: m.skin,
+            trail: m.trail, light: m.light, p: m.p })),
+          hostTag: myTag(), clientTag: (net.peers[1] && net.peers[1].tag) || 'P2',
           hostSkin: mySkin().id, hostTrail: myTrail().id, hostLight: myLight().id,
-          host: state.player, client: net.ally,
+          host: state.player, client: net.allies[1] || null,
           enemies: state.enemies, items: state.items, braziers: state.braziers,
           events: net.coopEvents
         });
@@ -1988,6 +2084,7 @@
         if (!isCoopClient() || !state.started) return;
         if (data.seq && data.seq <= net.lastSnapSeq) return;
         net.lastSnapSeq = data.seq || net.lastSnapSeq;
+        if (data.rules) net.rules = data.rules;
         if (data.floor !== state.floor) {
           state.floor = data.floor;
           generateFloor();
@@ -1996,99 +2093,154 @@
         state.enemies = JSON.parse(JSON.stringify(data.enemies || []));
         state.items = JSON.parse(JSON.stringify(data.items || []));
         state.braziers = JSON.parse(JSON.stringify(data.braziers || []));
-        state.player = JSON.parse(JSON.stringify(data.client));
-        const host = data.host || {};
-        net.remote = {
-          tag: data.hostTag || 'HOST', x: host.x, y: host.y,
-          floor: state.floor, hp: host.hp, oil: host.oil,
-          score: state.score, dead: host.hp <= 0, started: true,
-          skin: data.hostSkin || 'base', trail: data.hostTrail || 'none',
-          light: data.hostLight || 'base', power: host.power
-        };
+        if (Array.isArray(data.players) && data.players.length) {
+          let first = null;
+          for (const entry of data.players) {
+            const peer = peerInfo(entry.slot);
+            peer.tag = entry.tag || peer.tag;
+            peer.skin = entry.skin || 'base';
+            peer.trail = entry.trail || 'none';
+            peer.light = entry.light || 'base';
+            peer.connected = true;
+            if (entry.slot === net.mySlot) {
+              state.player = JSON.parse(JSON.stringify(entry.p));
+              peer.remote = null;
+            } else {
+              peer.remote = {
+                slot: entry.slot, tag: entry.tag, x: entry.p.x, y: entry.p.y,
+                floor: state.floor, hp: entry.p.hp, oil: entry.p.oil,
+                score: state.score, dead: entry.p.hp <= 0, started: true,
+                skin: peer.skin, trail: peer.trail, light: peer.light, power: entry.p.power
+              };
+              if (!first) first = peer.remote;
+            }
+          }
+          net.remote = first;
+        } else {
+          // Snapshot di un host vecchio (2 giocatori).
+          state.player = JSON.parse(JSON.stringify(data.client));
+          const host = data.host || {};
+          net.remote = {
+            slot: 0, tag: data.hostTag || 'HOST', x: host.x, y: host.y,
+            floor: state.floor, hp: host.hp, oil: host.oil,
+            score: state.score, dead: host.hp <= 0, started: true,
+            skin: data.hostSkin || 'base', trail: data.hostTrail || 'none',
+            light: data.hostLight || 'base', power: host.power
+          };
+          peerInfo(0).remote = net.remote;
+        }
         (data.events || []).forEach(function (ev) {
           log(ev.msg, ev.color);
-          if (ev.sfx && SFX[ev.sfx]) SFX[ev.sfx]();
-          if (ev.sfx === 'hurt') triggerHitFX(true);
+          const forMe = ev.to === null || ev.to === undefined || ev.to === net.mySlot;
+          if (forMe && ev.sfx && SFX[ev.sfx]) SFX[ev.sfx]();
+          if (forMe && ev.sfx === 'hurt') triggerHitFX(true);
         });
         computeFOV();
         updateHUD();
       }
 
-      // Morte in co-op: decide l'host, finisce per tutti e due,
-      // niente respawn. Punti contati una volta sola.
+      // Morti in co-op, decide l'host secondo le gamerules:
+      // deathEnds = una caduta chiude la run per tutti (classico);
+      // altrimenti si continua finche' uno e' vivo, e i morti
+      // respawnano al piano dopo se la regola e' attiva.
       function checkCoopDeath() {
-        if (!isCoopHost() || race.done || !net.ally) return false;
-        let deadTag = null;
-        if (state.player.hp <= 0) { state.player.hp = 0; deadTag = myTag(); }
-        else if (net.ally.hp <= 0) { net.ally.hp = 0; deadTag = net.otherTag || 'P2'; }
-        if (!deadTag) return false;
-        state.over = true;
-        SFX.death();
-        sendCoopSnapshot();
-        sendNet({ type: 'coop_end', tag: deadTag, score: state.score, floor: state.floor });
-        showCoopResult({ tag: deadTag, score: state.score });
-        return true;
+        if (!isCoopHost() || race.done) return false;
+        const team = coopTeam();
+        let newlyDead = null;
+        for (const m of team) {
+          if (m.p.hp <= 0) {
+            m.p.hp = 0;
+            if (!net.deadSlots[m.slot]) {
+              net.deadSlots[m.slot] = true;
+              newlyDead = m;
+              if (m.slot === 0) SFX.death();
+            }
+          }
+        }
+        if (!newlyDead && !team.every(m => m.p.hp <= 0)) return false;
+        const allDead = team.every(m => m.p.hp <= 0);
+        if (allDead || net.rules.deathEnds) {
+          const deadTag = newlyDead ? newlyDead.tag : team[0].tag;
+          state.over = true;
+          if (newlyDead && newlyDead.slot !== 0) SFX.death();
+          sendCoopSnapshot();
+          sendNet({ type: 'coop_end', tag: deadTag, score: state.score, floor: state.floor, allDead: allDead });
+          showCoopResult({ tag: deadTag, score: state.score, allDead: allDead });
+          return true;
+        }
+        if (newlyDead) {
+          teamLog(newlyDead.tag + ' has fallen!' +
+            (net.rules.respawn ? ' Respawn on the next floor.' : ' The team fights on.'),
+            '#f87171', 'death', newlyDead.slot);
+          mirrorAlliesRemote();
+          computeFOV();
+          updateHUD();
+          sendCoopSnapshot();
+        }
+        return false;
       }
 
       // Azione di un giocatore, applicata solo dall'host.
-      // who vale 'host' oppure 'client'.
-      function applyCoopAction(who, dx, dy) {
-        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
-        const actor = who === 'host' ? state.player : net.ally;
-        const other = who === 'host' ? net.ally : state.player;
-        const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
+      // slot 0 = host, 1..3 = ospiti. who legacy: 'host'/'client'.
+      function applyCoopAction(slot, dx, dy) {
+        if (slot === 'host') slot = 0;
+        if (slot === 'client') slot = 1;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done) return;
+        const member = coopMember(slot);
+        if (!member) return;
+        const actor = member.p;
+        const actorTag = member.tag;
         if (actor.hp <= 0) return;
         const nx = actor.x + dx, ny = actor.y + dy;
         if (dx === 0 && dy === 0) return;
         if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) return;
-        if (other.x === nx && other.y === ny) return;
+        if (coopTeam().some(m => m.slot !== slot && m.p.hp > 0 && m.p.x === nx && m.p.y === ny)) return;
 
         const eIdx = state.enemies.findIndex(e => e.x === nx && e.y === ny);
         if (eIdx !== -1) {
           const e = state.enemies[eIdx];
           const dmg = playerDamage(actor);
           e.hp -= dmg;
-          if (who === 'host') { SFX.hit(); triggerHitFX(false); }
+          if (slot === 0) { SFX.hit(); triggerHitFX(false); }
           if (e.hp <= 0) {
             state.enemies.splice(eIdx, 1);
             actor.xp += e.xp;
             state.score += e.xp * 2;
-            if (who === 'host') SFX.kill();
+            if (slot === 0) SFX.kill();
             if (e.isBoss) {
-              // Ricompensa boss a entrambi, inventari personali.
-              for (const pl of [actor, other]) {
-                pl.gold += 80 + state.floor * 15;
-                pl.potions += 2;
-                pl.flasks += 2;
+              for (const m of coopTeam()) {
+                m.p.gold += 80 + state.floor * 15;
+                m.p.potions += 2;
+                m.p.flasks += 2;
               }
               state.score += 300;
-              teamLog(e.name + ' defeated! The stairs are unsealed!', '#fde047', 'kill');
+              teamLog(e.name + ' defeated! The stairs are unsealed!', '#fde047', 'kill', null);
             } else {
-              teamLog(actorTag + ': ' + e.name + ' eliminated. +' + e.xp + ' XP.', '#fde047', 'kill');
+              teamLog(actorTag + ': ' + e.name + ' eliminated. +' + e.xp + ' XP.', '#fde047', 'kill', slot);
               const drop = Math.random();
               const dropType = drop < 0.30 ? 'potion' : (drop < 0.56 ? 'oil' : 'gold');
               state.items.push({ x: e.x, y: e.y, type: dropType,
                 val: dropType === 'gold' ? 10 + state.floor * 5 : 1,
                 id: 'd' + state.floor + '-' + Date.now() + '-' + Math.floor(Math.random() * 99999) });
             }
-            checkLevelUp(actor, other);
+            checkLevelUp(actor);
           } else {
-            teamLog(actorTag + ' hits ' + e.name + ': ' + dmg + '.', '#4ade80', who === 'client' ? 'hit' : '');
+            teamLog(actorTag + ' hits ' + e.name + ': ' + dmg + '.', '#4ade80', 'hit', slot);
           }
-          syncTeamProgress(actor, other);
+          for (const m of coopTeam()) if (m.p !== actor) syncTeamProgress(actor, m.p);
         } else if (state.map[ny][nx] !== WALL) {
-          if (who === 'host') SFX.step();
+          if (slot === 0) SFX.step();
           actor.x = nx; actor.y = ny;
 
           for (let i = state.items.length - 1; i >= 0; i--) {
             const it = state.items[i];
             if (it.x === actor.x && it.y === actor.y) {
-              const def = grantCoopItem(actor, other, it);
-              if (def) teamLog(actorTag + ': ' + def.name + ' for both! ' + powerLogText(def, true), def.color, 'power');
-              else if (it.type === 'potion') teamLog('Potion for both.', '#f87171', 'potion');
-              else if (it.type === 'oil') teamLog('Oil for both.', '#fcd34d', 'oil');
-              else { state.score += it.val; teamLog('+' + it.val + ' gold for both.', '#fde047', 'gold'); }
-              if (who === 'host') {
+              const def = grantCoopItem(actor, it);
+              if (def) teamLog(actorTag + ': ' + def.name + ' for everyone! ' + powerLogText(def, true), def.color, 'power', null);
+              else if (it.type === 'potion') teamLog('Potion for everyone.', '#f87171', 'potion', slot);
+              else if (it.type === 'oil') teamLog('Oil for everyone.', '#fcd34d', 'oil', slot);
+              else { state.score += it.val; teamLog('+' + it.val + ' gold for everyone.', '#fde047', 'gold', slot); }
+              if (slot === 0) {
                 if (POWERUPS[it.type]) SFX.power();
                 else if (it.type === 'potion') SFX.potion();
                 else if (it.type === 'oil') SFX.oil();
@@ -2103,94 +2255,96 @@
               actor.oil = Math.min(actor.maxOil, actor.oil + 35);
               actor.hp = Math.min(actor.maxHp, actor.hp + 20);
               state.score += 30;
-              if (who === 'host') SFX.brazier();
-              teamLog(actorTag + ': brazier lit. +20 HP, +35 oil.', '#fde4a6', 'brazier');
+              if (slot === 0) SFX.brazier();
+              teamLog(actorTag + ': brazier lit. +20 HP, +35 oil.', '#fde4a6', 'brazier', slot);
             }
           }
 
           if (state.map[ny][nx] === STAIRS) {
             const boss = getActiveBoss();
             if (boss) {
-              teamLog('The stairs are sealed by ' + boss.name + '!', '#f97316', '');
+              teamLog('The stairs are sealed by ' + boss.name + '!', '#f97316', '', -1);
             } else {
               state.floor++;
               state.score += 100;
-              if (who === 'host') SFX.stairs();
+              if (slot === 0) SFX.stairs();
               generateFloor();
-              placeAllyNearHost();
-              teamLog('The team descends to floor -' + state.floor + '.', '#67e8f9', 'stairs');
+              // La squadra scende insieme intorno allo spawn,
+              // morti respawnano qui se la regola e' attiva.
+              placeAlliesNearHost(net.rules.respawn && !net.rules.deathEnds);
+              teamLog('The team descends to floor -' + state.floor + '.', '#67e8f9', 'stairs', null);
             }
           }
         } else {
           return;
         }
-        mirrorAllyRemote();
+        mirrorAlliesRemote();
         computeFOV();
         updateHUD();
         if (!checkCoopDeath()) sendCoopSnapshot();
       }
 
       // Pozione e olio in co-op: inventario personale, si scala
-      // solo a chi la usa; all'altro resta. Solo l'host applica.
-      function applyCoopUse(who, itemType) {
-        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
-        const actor = who === 'host' ? state.player : net.ally;
-        const other = who === 'host' ? net.ally : state.player;
-        const actorTag = who === 'host' ? myTag() : (net.otherTag || 'P2');
+      // solo a chi la usa. Solo l'host applica.
+      function applyCoopUse(slot, itemType) {
+        if (slot === 'host') slot = 0;
+        if (slot === 'client') slot = 1;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done) return;
+        const member = coopMember(slot);
+        if (!member || member.p.hp <= 0) return;
+        const actor = member.p;
+        const actorTag = member.tag;
         if (itemType === 'potion') {
           if (actor.potions <= 0) return;
           actor.potions--;
           actor.hp = Math.min(actor.maxHp, actor.hp + 40);
-          if (who === 'host') SFX.potion();
-          teamLog(actorTag + ': potion. +40 HP.', '#4ade80', who === 'client' ? 'potion' : '');
+          if (slot === 0) SFX.potion();
+          teamLog(actorTag + ': potion. +40 HP.', '#4ade80', 'potion', slot);
         } else {
           if (actor.flasks <= 0) return;
           actor.flasks--;
           actor.oil = Math.min(actor.maxOil, actor.oil + 50);
-          if (who === 'host') SFX.oil();
-          teamLog(actorTag + ': oil. +50.', '#fde4a6', who === 'client' ? 'oil' : '');
+          if (slot === 0) SFX.oil();
+          teamLog(actorTag + ': oil. +50.', '#fde4a6', 'oil', slot);
         }
-        mirrorAllyRemote();
+        mirrorAlliesRemote();
         computeFOV();
         updateHUD();
         sendCoopSnapshot();
       }
 
       // Tick dei mostri, solo host, ogni 500 ms. Ogni mostro
-      // guarda i due giocatori e sceglie il piu' vicino che
-      // riesce a vedere. Attacca al massimo una volta al secondo.
+      // sceglie il giocatore vivo piu' vicino. Attacca al
+      // massimo una volta al secondo.
       function coopMonsterTick() {
-        if (paused || !isCoopHost() || !state.started || state.over || race.done || !net.ally) return;
+        if (paused || !isCoopHost() || !state.started || state.over || race.done) return;
         net.coopTickCount++;
         const diff = getDifficulty(state.floor);
-        const players = [
-          { p: state.player, who: 'host', tag: myTag() },
-          { p: net.ally, who: 'client', tag: net.otherTag || 'P2' }
-        ];
+        const players = coopTeam().map(m => ({ p: m.p, slot: m.slot, tag: m.tag }));
 
-        // Olio e gelo scorrono col tempo, non coi passi.
         for (const pl of players) {
+          if (pl.p.hp <= 0) continue;
           pl.p.oil = Math.max(0, pl.p.oil - diff.oilDrain * 0.3);
           if (pl.p.oil <= 0 && net.coopTickCount % 4 === 0) {
             const coldDmg = state.floor >= 5 ? 2 : 1;
             pl.p.hp -= coldDmg;
-            if (pl.who === 'host') SFX.cold();
-            teamLog('Frost on ' + pl.tag + '. -' + coldDmg + ' HP.', '#38bdf8', pl.who === 'client' ? 'cold' : '');
+            if (pl.slot === 0) SFX.cold();
+            teamLog('Frost on ' + pl.tag + '. -' + coldDmg + ' HP.', '#38bdf8', 'cold', pl.slot);
           }
         }
         if (checkCoopDeath()) return;
 
         for (const pl of players) {
+          if (pl.p.hp <= 0) continue;
           for (const def of tickPower(pl.p, 0.5)) {
-            teamLog(def.name + ' on ' + pl.tag + ' ended.', '#737373', '');
+            teamLog(def.name + ' on ' + pl.tag + ' ended.', '#737373', '', -1);
           }
         }
-        const frozen = players.some(pl => powerLeft(pl.p, 'gelo') > 0);
+        const frozen = players.some(pl => pl.p.hp > 0 && powerLeft(pl.p, 'gelo') > 0);
 
         const actors = state.enemies.slice();
         for (const e of actors) {
           if (!state.enemies.includes(e)) continue;
-          // Bersaglio: il giocatore vivo piu' vicino.
           let target = null, targetDist = 999;
           for (const pl of players) {
             if (pl.p.hp <= 0) continue;
@@ -2199,8 +2353,6 @@
           }
           if (!target) continue;
 
-          // Il boss agisce una volta al secondo, cosi' il suo
-          // attacco segnalato si puo' schivare davvero.
           if (e.isBoss) {
             if (net.coopTickCount % 2 === 1) continue;
             if (processBossTurn(e, target)) {
@@ -2209,23 +2361,21 @@
             }
           }
 
-          if (frozen && !e.isBoss) continue; // Gelo: nemici fermi, boss immune
+          if (frozen && !e.isBoss) continue;
           if (e.atkCd > 0) e.atkCd--;
           if (targetDist < 1.5) {
             if (e.atkCd > 0) continue;
-            e.atkCd = 2; // prossimo attacco tra circa un secondo
+            e.atkCd = 2;
             const dmg = enemyDamage(target.p, randInt(e.atkMin, e.atkMax));
             target.p.hp -= dmg;
             if (e.isBoss && e.pattern === 'frostCross') {
               target.p.oil = Math.max(0, target.p.oil - 6);
             }
-            if (target.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
+            if (target.slot === 0 && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
             if (dmg === 0) {
-              teamLog('SHIELD on ' + target.tag + ' blocks ' + e.name + '! Charges left: ' + powerLeft(target.p, 'scudo') + '.', '#7dd3fc',
-                target.who === 'client' ? 'power' : '');
+              teamLog('SHIELD on ' + target.tag + ' blocks ' + e.name + '! Charges left: ' + powerLeft(target.p, 'scudo') + '.', '#7dd3fc', 'power', target.slot);
             } else {
-              teamLog(e.name + ' hits ' + target.tag + ': -' + dmg + ' HP.', '#fb7185',
-                target.who === 'client' ? 'hurt' : '');
+              teamLog(e.name + ' hits ' + target.tag + ': -' + dmg + ' HP.', '#fb7185', 'hurt', target.slot);
             }
             if (checkCoopDeath()) return;
           } else if (targetDist <= (e.isBoss ? 8.0 : 4.8) &&
@@ -2251,7 +2401,7 @@
             }
           }
         }
-        mirrorAllyRemote();
+        mirrorAlliesRemote();
         computeFOV();
         updateHUD();
         sendCoopSnapshot();
@@ -2267,8 +2417,8 @@
         if (net.coopTimer) { clearInterval(net.coopTimer); net.coopTimer = null; }
       }
 
-      // Fine co-op: se uno cade, finisce per tutti e due.
-      // Niente respawn. Punti contati una volta sola.
+
+      // Fine co-op secondo le gamerules. Punti una volta sola.
       function showCoopResult(res) {
         if (race.done) return;
         stopCoopRealtime();
@@ -2283,8 +2433,9 @@
         const title = document.getElementById('raceTitle');
         title.textContent = 'TEAM DOWN';
         title.style.color = '#f87171';
-        document.getElementById('raceSub').textContent =
-          (res.tag || 'An ally') + ' has fallen. The run ends for both of you.';
+        document.getElementById('raceSub').textContent = res.allDead
+          ? 'Everyone has fallen on floor -' + state.floor + '.'
+          : (res.tag || 'An ally') + ' has fallen. The run ends for everyone.';
         const rows = document.getElementById('raceRows');
         rows.textContent = '';
         const row = document.createElement('div');
@@ -2312,52 +2463,72 @@
         return (document.getElementById('inputTag').value || loadSave().tag || (net.role === 'host' ? 'HOST' : 'P2')).toUpperCase();
       }
 
-      // Solo l'host decide il vincitore, cosi' non ci sono verdetti contrastanti.
-      // La gara finisce per tutti e due appena succede una di queste cose:
-      // uno raggiunge il piano obiettivo, oppure uno dei due muore.
-      // Chi muore perde subito, anche se in quel momento aveva piu' punti:
-      // non deve restare a guardare mentre l'altro continua da solo.
-      // Il client avvisa l'host con il suo stato (morto o piano raggiunto),
-      // l'host risponde con race_end e tutti e due vedono lo stesso esito.
-      function checkRace(trigger) {
-        if (net.mode === 'coop') return;
-        if (net.role !== 'host' || !net.paired || race.done || !state.started || !net.goal) return;
-        const r = net.remote || {};
-        const me = { floor: state.floor, score: state.score };
-        const them = { floor: r.floor || 1, score: r.score || 0 };
-        const meDead = state.player.hp <= 0, themDead = !!r.dead;
-        // Se l'altro non ha ancora mandato il suo stato si aspetta,
-        // tranne quando sono morto io: in quel caso la gara deve
-        // chiudersi subito lo stesso, senza respawn.
-        if (!r.started && !meDead) return;
-        let winner = null;
-        let reason = '';
-        if (typeof net.goal === 'number') {
-          if (trigger === 'me' && me.floor >= net.goal) { winner = 'host'; reason = 'goal'; }
-          else if (trigger === 'them' && them.floor >= net.goal) { winner = 'client'; reason = 'goal'; }
+      // Classifica gara vista dall'host: io + tutti gli ospiti
+      // che hanno mandato almeno uno stato.
+      function raceStandings() {
+        const rows = [{ slot: 0, tag: myTag(), floor: state.floor, score: state.score,
+          dead: state.player.hp <= 0, started: state.started }];
+        for (const r of remotePlayers()) {
+          rows.push({ slot: r.slot, tag: r.tag || ('P' + (r.slot + 1)),
+            floor: r.floor || 1, score: r.score || 0, dead: !!r.dead, started: !!r.started });
         }
-        if (!winner && (meDead || themDead)) {
-          reason = 'death';
-          if (meDead && themDead) {
-            const km = raceKey(me.floor, me.score), kt = raceKey(them.floor, them.score);
-            winner = km > kt ? 'host' : (kt > km ? 'client' : 'draw');
-            if (winner === 'draw') reason = 'draw';
-          } else if (meDead) {
-            winner = 'client';
-          } else {
-            winner = 'host';
-          }
-        }
-        if (winner) finishRace(winner, reason);
+        return rows;
       }
 
-      function finishRace(winner, reason) {
+      // Solo l'host decide il vincitore. Regole: chi raggiunge il
+      // piano obiettivo vince subito. deathEnds: la prima caduta
+      // chiude la gara, vince il migliore tra i vivi. Altrimenti
+      // chi muore e' eliminato (o respawna, se regola attiva) e
+      // si continua finche' ne resta uno.
+      function checkRace(trigger) {
+        if (net.mode === 'coop') return;
+        if (net.role !== 'host' || race.done || !state.started || !net.goal) return;
+        if (!net.paired && !net.lobbyStarted) return;
+        const rows = raceStandings();
+        const started = rows.filter(r => r.started);
+        if (started.length < 2 && !(rows[0].dead)) return;
+        if (typeof net.goal === 'number') {
+          const finisher = started.filter(r => r.floor >= net.goal)
+            .sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score))[0];
+          if (finisher) { finishRace(finisher.slot, 'goal'); return; }
+        }
+        const alive = started.filter(r => !r.dead);
+        const anyDead = started.some(r => r.dead);
+        if (!anyDead) return;
+        if (net.rules.deathEnds) {
+          const pool = alive.length ? alive : started;
+          const sorted = pool.slice().sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score));
+          const top = sorted[0], second = sorted[1];
+          if (second && raceKey(top.floor, top.score) === raceKey(second.floor, second.score)) {
+            finishRace(-1, 'draw');
+          } else {
+            finishRace(top.slot, 'death');
+          }
+          return;
+        }
+        if (alive.length === 1 && started.length >= 2) {
+          finishRace(alive[0].slot, 'death');
+        } else if (alive.length === 0) {
+          const sorted = started.slice().sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score));
+          if (sorted[1] && raceKey(sorted[0].floor, sorted[0].score) === raceKey(sorted[1].floor, sorted[1].score)) {
+            finishRace(-1, 'draw');
+          } else {
+            finishRace(sorted[0].slot, 'death');
+          }
+        }
+      }
+
+      function finishRace(winnerSlot, reason) {
         if (race.done) return;
-        const r = net.remote || {};
+        const rows = raceStandings();
+        const hostRow = rows.find(r => r.slot === 0) || { tag: myTag(), floor: state.floor, score: state.score };
+        const clientRow = rows.find(r => r.slot === 1) || { tag: net.otherTag || 'P2', floor: 1, score: 0 };
         const res = {
-          type: 'race_end', winner: winner, reason: reason || '', goal: net.goal,
-          host: { tag: myTag(), floor: state.floor, score: state.score },
-          client: { tag: (r.tag || net.otherTag || 'P2'), floor: r.floor || 1, score: r.score || 0 }
+          type: 'race_end', winnerSlot: winnerSlot,
+          winner: winnerSlot === 0 ? 'host' : (winnerSlot === -1 ? 'draw' : 'client'),
+          reason: reason || '', goal: net.goal, players: rows,
+          host: { tag: hostRow.tag, floor: hostRow.floor, score: hostRow.score },
+          client: { tag: clientRow.tag, floor: clientRow.floor, score: clientRow.score }
         };
         sendNet(res);
         showRaceResult(res);
@@ -2369,47 +2540,57 @@
         state.over = true;
         gameOverOverlay.classList.add('hidden');
         gameOverOverlay.classList.remove('flex');
-        const mine = net.role === 'host' ? res.host : res.client;
-        const other = net.role === 'host' ? res.client : res.host;
+        let rows = Array.isArray(res.players) && res.players.length ? res.players.slice() : null;
+        if (!rows) {
+          // Risultato di un host vecchio (2 giocatori).
+          rows = [
+            { slot: 0, tag: res.host.tag, floor: res.host.floor, score: res.host.score },
+            { slot: 1, tag: res.client.tag, floor: res.client.floor, score: res.client.score }
+          ];
+        }
+        const winnerSlot = res.winnerSlot !== undefined ? res.winnerSlot
+          : (res.winner === 'host' ? 0 : (res.winner === 'draw' ? -1 : 1));
+        const mine = rows.find(r => r.slot === net.mySlot) || rows[0];
         if (state.player && state.player.hp > 0) {
           saveStats(state.score, state.floor, state.player.gold, mine.tag);
         }
-        finishRunOnAccount(res.winner === net.role);
+        finishRunOnAccount(winnerSlot === net.mySlot);
         const title = document.getElementById('raceTitle');
-        const verdict = res.winner === 'draw' ? 'DRAW' : (res.winner === net.role ? 'VICTORY' : 'DEFEAT');
+        const verdict = winnerSlot === -1 ? 'DRAW' : (winnerSlot === net.mySlot ? 'VICTORY' : 'DEFEAT');
         title.textContent = verdict;
         title.style.color = verdict === 'VICTORY' ? '#4ade80' : (verdict === 'DEFEAT' ? '#f87171' : '#fde4a6');
-        const loserTag = res.winner === 'host' ? res.client.tag : res.host.tag;
-        const winnerTag = res.winner === 'host' ? res.host.tag : res.client.tag;
+        const winnerRow = rows.find(r => r.slot === winnerSlot);
         let reasonText = `Goal: ${goalLabel(res.goal)}`;
-        if (res.reason === 'goal') {
-          reasonText = `${winnerTag} reached floor -${res.goal}.`;
-        } else if (res.reason === 'death' && res.winner !== 'draw') {
-          reasonText = `${loserTag} has fallen. The race ends for both of you.`;
+        if (res.reason === 'goal' && winnerRow) {
+          reasonText = `${winnerRow.tag} reached floor -${res.goal}.`;
+        } else if (res.reason === 'death' && winnerRow) {
+          reasonText = `${winnerRow.tag} is the last one standing.`;
         } else if (res.reason === 'draw') {
-          reasonText = 'Both fell with the same score.';
+          reasonText = 'Same score at the top.';
         }
         document.getElementById('raceSub').textContent = reasonText;
-        const rows = document.getElementById('raceRows');
-        rows.textContent = '';
-        [[mine, 'YOU', net.role], [other, other.tag, net.role === 'host' ? 'client' : 'host']].forEach(function (it) {
-          const row = document.createElement('div');
-          row.className = 'flex justify-between gap-3';
-          const left = document.createElement('span');
-          if (res.winner === it[2]) {
-            const star = document.createElement('span');
-            star.className = 'notranslate'; star.setAttribute('translate', 'no');
-            star.textContent = '\u2605 ';
-            left.appendChild(star);
-          }
-          left.appendChild(document.createTextNode(it[1]));
-          left.style.color = playerColor(it[2]);
-          const right = document.createElement('strong');
-          right.className = 'text-white';
-          right.textContent = `-${it[0].floor} \u00b7 ${it[0].score} pt`;
-          row.appendChild(left); row.appendChild(right);
-          rows.appendChild(row);
-        });
+        const rowsEl = document.getElementById('raceRows');
+        rowsEl.textContent = '';
+        rows.sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score))
+          .forEach(function (r) {
+            const row = document.createElement('div');
+            row.className = 'flex justify-between gap-3';
+            const left = document.createElement('span');
+            if (winnerSlot === r.slot) {
+              const star = document.createElement('span');
+              star.className = 'notranslate'; star.setAttribute('translate', 'no');
+              star.textContent = '★ ';
+              left.appendChild(star);
+            }
+            left.appendChild(document.createTextNode(
+              (r.slot === net.mySlot ? 'YOU' : r.tag) + ' (P' + (r.slot + 1) + ')'));
+            left.style.color = playerColor(r.slot);
+            const right = document.createElement('strong');
+            right.className = 'text-white';
+            right.textContent = `-${r.floor} · ${r.score} pt`;
+            row.appendChild(left); row.appendChild(right);
+            rowsEl.appendChild(row);
+          });
         const ov = document.getElementById('raceOverlay');
         ov.classList.remove('hidden'); ov.classList.add('flex');
         log(`RACE: ${verdict}.`, '#fde047');
@@ -2418,43 +2599,45 @@
 
       function renderRaceBar() {
         const bar = document.getElementById('raceBar');
-        if (!net.paired || !net.goal) { bar.classList.add('hidden'); bar.classList.remove('flex'); return; }
+        if ((!net.paired && !net.lobbyStarted) || !net.goal) { bar.classList.add('hidden'); bar.classList.remove('flex'); return; }
         bar.classList.remove('hidden'); bar.classList.add('flex');
         bar.textContent = '';
-        if (net.mode === 'coop') {
-          const addC = (txt, color, bold) => {
-            const sp = document.createElement('span');
-            sp.textContent = txt; sp.style.color = color;
-            if (bold) sp.style.fontWeight = '700';
-            bar.appendChild(sp);
-          };
-          addC('CO-OP', '#fde4a6', true);
-          addC('squadra -' + state.floor + ' \u00b7 ' + state.score + ' pt', '#fde4a6', true);
-          const rc = net.remote;
-          if (rc && rc.started) addC(String(rc.tag || 'P2').slice(0, 12) + ' HP ' + Math.max(0, Math.round(rc.hp || 0)), remotePlayerColor());
-          else addC("(the ally has not started yet)", '#737373');
-          return;
-        }
         const add = (txt, color, bold) => {
           const sp = document.createElement('span');
           sp.textContent = txt; sp.style.color = color;
           if (bold) sp.style.fontWeight = '700';
           bar.appendChild(sp);
         };
+        if (net.mode === 'coop') {
+          add('CO-OP', '#fde4a6', true);
+          add('team -' + state.floor + ' · ' + state.score + ' pt', '#fde4a6', true);
+          const others = remotePlayers();
+          if (others.length) {
+            for (const r of others) {
+              add(String(r.tag || ('P' + (r.slot + 1))).slice(0, 12) + ' HP ' +
+                Math.max(0, Math.round(r.hp || 0)) + (r.hp <= 0 ? ' †' : ''), playerColor(r.slot));
+            }
+          } else {
+            add('(waiting for the team)', '#737373');
+          }
+          return;
+        }
         add('RACE', '#fbbf24', true);
         add(net.goal === 'endless' ? 'ENDLESS: last one standing wins' : `first to floor -${net.goal}`, '#a3a3a3');
-        const r = net.remote;
-        const rows = [{ name: 'TU', floor: state.floor, score: state.score, me: true }];
-        if (r && r.started) rows.push({ name: String(r.tag || 'P2').slice(0, 12), floor: r.floor || 1, score: r.score || 0, dead: !!r.dead });
+        const rows = [{ slot: net.mySlot == null ? 0 : net.mySlot, name: 'YOU', floor: state.floor, score: state.score, me: true, dead: state.player.hp <= 0 }];
+        for (const r of remotePlayers()) {
+          if (r.started) rows.push({ slot: r.slot, name: String(r.tag || ('P' + (r.slot + 1))).slice(0, 12),
+            floor: r.floor || 1, score: r.score || 0, dead: !!r.dead });
+        }
         rows.sort((a, b) => raceKey(b.floor, b.score) - raceKey(a.floor, a.score) || (b.me ? 1 : -1));
         rows.forEach((row, i) => {
-          add(`${i + 1}\u00b0 ${row.name} -${row.floor} \u00b7 ${row.score} pt${row.dead ? ' \u2020' : ''}`, row.me ? myPlayerColor() : remotePlayerColor(), i === 0);
+          add(`${i + 1}° ${row.name} -${row.floor} · ${row.score} pt${row.dead ? ' †' : ''}`,
+            playerColor(row.slot), i === 0);
         });
-        if (!(r && r.started)) add('(the other player has not started yet)', '#737373');
+        if (rows.length < 2) add('(the others have not started yet)', '#737373');
       }
 
       function syncPlayerNet(force) {
-        // In co-op la verita' e' lo snapshot dell'host, niente state.
         if (net.mode === 'coop') return;
         checkRace('me');
         const now = performance.now();
@@ -2462,8 +2645,8 @@
         net.lastSync = now;
         const p = state.player;
         sendNet({
-          type: 'state',
-          tag: (document.getElementById('inputTag').value || loadSave().tag || 'P2').toUpperCase(),
+          type: 'state', slot: net.mySlot,
+          tag: myTag(),
           x: p.x, y: p.y, floor: state.floor, seed: state.seed,
           hp: p.hp, oil: p.oil,
           score: state.score, dead: p.hp <= 0, started: state.started,
@@ -2471,16 +2654,18 @@
         });
       }
 
+
       function step(dx, dy) {
         if (paused || !state.started || state.over) return;
+        if (!isCoop() && state.player.hp <= 0) return; // eliminato in gara: guarda
         if (isCoop()) {
           // Tempo reale lento: ci si muove liberi, ma con un
           // piccolo cooldown uguale per tutti e due.
           const now = performance.now();
           if (now - net.lastActionAt < COOP_ACTION_COOLDOWN_MS) return;
           net.lastActionAt = now;
-          if (net.role === 'host') applyCoopAction('host', dx, dy);
-          else sendNet({ type: 'coop_intent', dx: dx, dy: dy });
+          if (net.role === 'host') applyCoopAction(0, dx, dy);
+          else sendNet({ type: 'coop_intent', slot: net.mySlot, dx: dx, dy: dy });
           updateCamera();
           return;
         }
@@ -2582,8 +2767,15 @@
           p.nextXp = Math.round(p.nextXp * 1.4);
           p.maxHp += 15; p.hp = p.maxHp;
           p.atkMin += 2; p.atkMax += 2;
-          if (other) { syncTeamProgress(p, other); other.hp = other.maxHp; }
-          if (isCoopHost()) teamLog('Team LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup');
+          if (other) { syncTeamProgress(p, other); if (other.hp > 0) other.hp = other.maxHp; }
+          if (isCoopHost()) {
+            for (const m of coopTeam()) {
+              if (m.p === p) continue;
+              syncTeamProgress(p, m.p);
+              if (m.p.hp > 0) m.p.hp = m.p.maxHp;
+            }
+            teamLog('Team LVL ' + p.lv + '. +15 HP, +2 ATK.', '#4ade80', 'levelup', null);
+          }
           else { SFX.levelup(); log(`LVL ${p.lv}. +15 HP, +2 ATK.`, '#4ade80'); }
         }
       }
@@ -2591,8 +2783,8 @@
       function usePotion() {
         if (paused || !state.started || state.over) return;
         if (isCoop()) {
-          if (net.role === 'host') applyCoopUse('host', 'potion');
-          else sendNet({ type: 'coop_intent', use: 'potion' });
+          if (net.role === 'host') applyCoopUse(0, 'potion');
+          else sendNet({ type: 'coop_intent', slot: net.mySlot, use: 'potion' });
           return;
         }
         const p = state.player;
@@ -2606,8 +2798,8 @@
       function useOil() {
         if (paused || !state.started || state.over) return;
         if (isCoop()) {
-          if (net.role === 'host') applyCoopUse('host', 'oil');
-          else sendNet({ type: 'coop_intent', use: 'oil' });
+          if (net.role === 'host') applyCoopUse(0, 'oil');
+          else sendNet({ type: 'coop_intent', slot: net.mySlot, use: 'oil' });
           return;
         }
         const p = state.player;
@@ -2624,10 +2816,9 @@
 
         // 1. Risolve attacco telegrafato
         if (boss.telegraph && boss.telegraph.length > 0) {
-          const victims = isCoopHost() && net.ally
-            ? [{ p: state.player, who: 'host', tag: myTag() },
-               { p: net.ally, who: 'client', tag: net.otherTag || 'P2' }]
-            : [{ p: p, who: 'host', tag: myTag() }];
+          const victims = isCoopHost()
+            ? coopTeam().filter(m => m.p.hp > 0).map(m => ({ p: m.p, slot: m.slot, tag: m.tag }))
+            : [{ p: p, slot: 0, tag: myTag() }];
           const hitList = victims.filter(v => boss.telegraph.some(t => t.x === v.p.x && t.y === v.p.y));
           const hitPlayer = hitList.length > 0;
           // Ember Devourer spegne i bracieri colpiti
@@ -2646,13 +2837,11 @@
               v.p.hp -= dmg;
               if (boss.pattern === 'frostCross') v.p.oil = Math.max(0, v.p.oil - 10);
               if (isCoopHost()) {
-                if (v.who === 'host' && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
+                if (v.slot === 0 && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
                 if (dmg === 0) {
-                  teamLog('SHIELD on ' + v.tag + ' blocks ' + boss.name + '! Charges left: ' + powerLeft(v.p, 'scudo') + '.', '#7dd3fc',
-                    v.who === 'client' ? 'power' : '');
+                  teamLog('SHIELD on ' + v.tag + ' blocks ' + boss.name + '! Charges left: ' + powerLeft(v.p, 'scudo') + '.', '#7dd3fc', 'power', v.slot);
                 } else {
-                  teamLog(boss.name + ' slams ' + v.tag + ': -' + dmg + ' HP!', '#ef4444',
-                    v.who === 'client' ? 'hurt' : '');
+                  teamLog(boss.name + ' slams ' + v.tag + ': -' + dmg + ' HP!', '#ef4444', 'hurt', v.slot);
                 }
               } else if (dmg === 0) {
                 log(`SHIELD blocks ${boss.name}! Charges left: ${powerLeft(v.p, 'scudo')}.`, '#7dd3fc');
@@ -2694,7 +2883,7 @@
         const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
         if (boss.cooldown <= 0 && dist <= 6.5) {
           boss.telegraph = computeBossTelegraph(boss, p);
-          if (isCoopHost()) teamLog(boss.name + ' is charging an attack! Move!', '#fca5a5', 'boss');
+          if (isCoopHost()) teamLog(boss.name + ' is charging an attack! Move!', '#fca5a5', 'boss', null);
           else log(`${boss.name} is charging an attack! Move!`, '#fca5a5');
           return true;
         }
@@ -2759,35 +2948,35 @@
 
         if (p.hp <= 0) {
           p.hp = 0;
-          state.over = true; SFX.death();
-          const tag = (document.getElementById('inputTag').value || loadSave().tag || 'ERRANTE').toUpperCase();
-          const saved = saveStats(state.score, state.floor, p.gold, tag);
-          finishRunOnAccount(false);
-
-          if (net.paired && net.goal) {
-            // In multiplayer non si respawna e non si abbandona
-            // continuando: appena uno muore la partita finisce
-            // subito per tutti e due. Niente schermata SPENTO con
-            // TRY AGAIN, si va diretti al risultato della gara.
-            // L'host avvisa l'altro con race_end; il client manda
-            // il suo stato da morto e l'host chiude anche di la'.
-            // I punti sono gia' stati contati una volta sola qui
-            // sopra, showRaceResult non li riconta.
-            syncPlayerNet(true);
-            if (!race.done) {
-              const r = net.remote || {};
-              const mine = { tag: myTag(), floor: state.floor, score: state.score };
-              const other = { tag: r.tag || net.otherTag || 'P2', floor: r.floor || 1, score: r.score || 0 };
-              showRaceResult({
-                type: 'race_end',
-                winner: net.role === 'host' ? 'client' : 'host',
-                reason: 'death', goal: net.goal,
-                host: net.role === 'host' ? mine : other,
-                client: net.role === 'host' ? other : mine
-              });
+          SFX.death();
+          const tag = myTag();
+          if ((net.paired || net.lobbyStarted) && net.goal && net.mode !== 'coop') {
+            // Gara secondo le gamerules dell'host.
+            if (net.rules.respawn && !net.rules.deathEnds) {
+              p.hp = Math.max(1, Math.round(p.maxHp / 2));
+              p.oil = Math.max(p.oil, Math.round(p.maxOil / 2));
+              state.score = Math.max(0, state.score - 100);
+              generateFloor();
+              log('You respawn on floor -' + state.floor + '. -100 pt.', '#f472b6');
+              computeFOV(); updateHUD(); syncPlayerNet(true); updateCamera();
+              return;
             }
+            saveStats(state.score, state.floor, p.gold, tag);
+            syncPlayerNet(true);
+            if (net.role === 'host') {
+              checkRace('me');
+            } else if (net.rules.deathEnds) {
+              // L'host chiude e manda race_end a tutti.
+              log('You have fallen. The host ends the race...', '#f87171');
+            } else {
+              log('You are out. Watching the others...', '#f87171');
+            }
+            // Non state.over: l'host deve poter chiudere la gara
+            // e gli eliminati guardano fino al risultato.
           } else {
-            // Da solo resta il game over classico con TRY AGAIN.
+            state.over = true;
+            const saved = saveStats(state.score, state.floor, p.gold, tag);
+            finishRunOnAccount(false);
             document.getElementById('goFloor').textContent = `-${state.floor}`;
             document.getElementById('goGold').textContent = p.gold;
             document.getElementById('goScore').textContent = state.score;
@@ -2810,35 +2999,84 @@
         netDot.className = 'inline-block w-2 h-2 rounded-full ml-1 align-middle ' + (ok ? 'bg-emerald-400' : 'bg-neutral-500');
       }
 
+      function helloPayload(reply) {
+        return { type: 'hello', reply: !!reply, slot: net.mySlot, tag: myTag(),
+          ready: net.myReady, mode: net.mode, goal: net.goal, rules: net.rules,
+          skin: mySkin().id, trail: myTrail().id, light: myLight().id };
+      }
+      function applyRoster(players) {
+        if (!Array.isArray(players)) return;
+        for (const entry of players) {
+          if (entry.slot === net.mySlot) continue;
+          const peer = peerInfo(entry.slot);
+          peer.tag = entry.tag || peer.tag;
+          peer.skin = entry.skin || peer.skin;
+          peer.trail = entry.trail || peer.trail;
+          peer.light = entry.light || peer.light;
+          if (entry.ready !== undefined) peer.ready = !!entry.ready;
+          peer.connected = true;
+        }
+        net.paired = playerCount() >= 2;
+      }
+      function rosterPayload() {
+        const rows = [{ slot: net.mySlot, tag: myTag(), ready: net.myReady,
+          skin: mySkin().id, trail: myTrail().id, light: myLight().id }];
+        for (const k of Object.keys(net.peers)) {
+          const slot = parseInt(k, 10);
+          if (slot === net.mySlot) continue;
+          const peer = net.peers[k];
+          rows.push({ slot: slot, tag: peer.tag, ready: peer.ready,
+            skin: peer.skin, trail: peer.trail, light: peer.light });
+        }
+        return rows.sort((a, b) => a.slot - b.slot);
+      }
+
       function handleGameMessage(data) {
         if (!data || !data.type) return;
+        // Slot del mittente: il relay nuovo lo timbra (fromSlot),
+        // quello vecchio non lo manda e c'e' solo lo slot 1.
+        const fromSlot = data.fromSlot !== undefined ? data.fromSlot
+          : (data.slot !== undefined && data.slot !== null ? data.slot
+          : (net.role === 'host' ? 1 : 0));
         if (data.type === 'state') {
-          net.remote = data;
+          const peer = peerInfo(fromSlot);
+          peer.tag = data.tag || peer.tag;
+          peer.skin = data.skin || peer.skin;
+          peer.trail = data.trail || peer.trail;
+          peer.light = data.light || peer.light;
+          peer.connected = true;
+          peer.remote = Object.assign({ slot: fromSlot }, data);
+          if (fromSlot === 1 || !net.remote) net.remote = peer.remote;
           computeFOV();
           updateHUD();
           checkRace('them');
         } else if (data.type === 'coop_snapshot') {
           applyCoopSnapshot(data);
         } else if (data.type === 'coop_ready' && isCoopHost()) {
-          // L'ospite e' entrato in partita: mandagli la verita'.
           sendCoopSnapshot();
         } else if (data.type === 'coop_intent' && isCoopHost()) {
-          // Intento dell'ospite: l'host controlla il cooldown
-          // anti-spam e applica lui, come per le sue azioni.
+          const slot = Math.max(1, Math.min(3, fromSlot | 0));
           const now = performance.now();
-          if (now - net.lastClientActionAt < COOP_ACTION_COOLDOWN_MS) return;
-          net.lastClientActionAt = now;
-          if (data.use === 'potion' || data.use === 'oil') applyCoopUse('client', data.use);
-          else applyCoopAction('client',
+          if (now - (net.lastIntentAt[slot] || 0) < COOP_ACTION_COOLDOWN_MS) return;
+          net.lastIntentAt[slot] = now;
+          if (data.use === 'potion' || data.use === 'oil') applyCoopUse(slot, data.use);
+          else applyCoopAction(slot,
             Math.max(-1, Math.min(1, data.dx | 0)),
             Math.max(-1, Math.min(1, data.dy | 0)));
         } else if (data.type === 'coop_end' && net.mode === 'coop') {
           showCoopResult(data);
         } else if (data.type === 'race_end' && net.role === 'client') {
           showRaceResult(data);
+        } else if (data.type === 'rules' && net.role === 'client') {
+          if (data.rules) net.rules = data.rules;
+          if (data.mode !== undefined) net.mode = data.mode;
+          if (data.goal !== undefined) net.goal = data.goal;
+          paintLobby();
         } else if (data.type === 'run' && net.role === 'client') {
           if (data.goal !== undefined) net.goal = data.goal;
           if (data.mode !== undefined) net.mode = data.mode;
+          if (data.rules) net.rules = data.rules;
+          applyRoster(data.players);
           if (data.seed !== net.runSeed) race.done = false;
           net.runSeed = data.seed;
           if (state.started && !state.over && state.runSeed !== data.seed) {
@@ -2847,23 +3085,41 @@
             log('Map synced with the host.', '#67e8f9');
             updateHUD();
           }
-        } else if (data.type === 'hello' || data.type === 'ready') {
-          // L'altro ci dice chi e' e se e' pronto. Quando siamo
-          // pronti tutti e due, l'host fa partire la partita.
-          net.otherTag = data.tag || net.otherTag;
-          if (data.skin) net.otherSkin = data.skin;
-          if (data.trail) net.otherTrail = data.trail;
-          if (data.light) net.otherLight = data.light;
-          net.otherReady = !!data.ready;
-          if (net.role === 'client' && data.mode !== undefined) { net.mode = data.mode; net.goal = data.goal; }
           paintLobby();
-          checkLobbyStart();
+        } else if (data.type === 'hello' || data.type === 'ready') {
+          const peer = peerInfo(fromSlot);
+          peer.tag = data.tag || peer.tag;
+          if (data.skin) peer.skin = data.skin;
+          if (data.trail) peer.trail = data.trail;
+          if (data.light) peer.light = data.light;
+          peer.ready = !!data.ready;
+          peer.connected = true;
+          net.paired = playerCount() >= 2;
+          if (fromSlot === 1) {
+            net.otherTag = peer.tag; net.otherSkin = peer.skin;
+            net.otherTrail = peer.trail; net.otherLight = peer.light;
+            net.otherReady = peer.ready;
+          }
+          if (net.role === 'client' && fromSlot === 0) {
+            if (data.mode !== undefined) { net.mode = data.mode; net.goal = data.goal; }
+            if (data.rules) net.rules = data.rules;
+          }
+          // Presentiamoci a chi e' appena entrato, una volta sola.
+          if (data.type === 'hello' && !data.reply && !net.lobbyStarted) {
+            sendNet(helloPayload(true));
+            if (net.role === 'host') {
+              sendNet({ type: 'run', goal: net.goal, mode: net.mode, rules: net.rules,
+                seed: net.runSeed, players: rosterPayload() });
+            }
+          }
+          paintLobby();
         } else if (data.type === 'start' && net.role === 'client') {
-          // L'host dice via: stessa mappa, si parte insieme adesso.
           if (net.lobbyStarted) return;
           net.lobbyStarted = true;
           if (data.goal !== undefined) net.goal = data.goal;
           if (data.mode !== undefined) net.mode = data.mode;
+          if (data.rules) net.rules = data.rules;
+          applyRoster(data.players);
           net.runSeed = data.seed;
           race.done = false;
           closeNet();
@@ -2872,7 +3128,6 @@
       }
 
       // Schermate del multigiocatore: scelta, codice, lobby.
-      // Una alla volta, cosi' si capisce sempre dove sei.
       function showNetScreen(name) {
         const screens = { choice: 'netScreenChoice', join: 'netScreenJoin', lobby: 'netScreenLobby' };
         Object.keys(screens).forEach(k => {
@@ -2883,7 +3138,23 @@
         if (name === 'lobby') paintLobby();
       }
 
-      // Aggiorna la lobby: chi c'e', chi e' pronto, cosa manca.
+      function paintRules() {
+        const bR = document.getElementById('btnRuleRespawn');
+        const bD = document.getElementById('btnRuleDeath');
+        if (!bR || !bD) return;
+        const host = net.role === 'host' && !net.lobbyStarted;
+        bR.textContent = 'RESPAWN NEXT FLOOR: ' +
+          (net.rules.deathEnds ? 'OFF (death ends)' : (net.rules.respawn ? 'ON' : 'OFF'));
+        bD.textContent = 'DEATH: ' + (net.rules.deathEnds ? 'ENDS THE RUN' : 'CONTINUE');
+        for (const b of [bR, bD]) {
+          b.disabled = !host;
+          b.style.opacity = host ? '1' : '0.55';
+          b.style.cursor = host ? 'pointer' : 'default';
+        }
+      }
+
+      // Lobby a 4 slot: P1 crema, P2 azzurro, P3 verde, P4 rosa/viola,
+      // ognuno col simbolo della sua skin.
       function paintLobby() {
         const code = document.getElementById('lobbyCode');
         if (!code) return;
@@ -2892,71 +3163,102 @@
         if (lm) lm.textContent = net.mode === 'coop'
           ? 'CO-OP: together, shared loot and enemies'
           : 'RACE' + (net.goal ? ': ' + (net.goal === 'endless' ? 'ENDLESS' : 'first to floor -' + net.goal) : '');
-        const roleName = net.role === 'host' ? 'HOST P1' : 'GUEST P2';
-        const lobbyMe = document.getElementById('lobbyMe');
-        lobbyMe.textContent = '';
-        const meGlyph = document.createElement('span');
-        meGlyph.className = 'notranslate'; meGlyph.setAttribute('translate', 'no');
-        meGlyph.textContent = mySkin().char;
-        lobbyMe.appendChild(meGlyph);
-        lobbyMe.appendChild(document.createTextNode(' YOU (' + roleName + ')'));
-        lobbyMe.style.color = playerColor(net.role);
-        const meR = document.getElementById('lobbyMeReady');
-        meR.textContent = net.myReady ? 'READY ✓' : 'not ready';
-        meR.className = net.myReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
-        const lobbyOther = document.getElementById('lobbyOther');
-        lobbyOther.textContent = '';
-        if (net.paired) {
-          const otherGlyph = document.createElement('span');
-          otherGlyph.className = 'notranslate'; otherGlyph.setAttribute('translate', 'no');
-          otherGlyph.textContent = skinById(net.otherSkin).char;
-          lobbyOther.appendChild(otherGlyph);
-          lobbyOther.appendChild(document.createTextNode(' ' + (net.otherTag || 'OTHER PLAYER') +
-            (net.role === 'client' ? ' (HOST P1)' : ' (GUEST P2)')));
-        } else {
-          lobbyOther.textContent = 'OTHER PLAYER';
+        const list = document.getElementById('lobbyPlayers');
+        list.textContent = '';
+        for (let slot = 0; slot < 4; slot++) {
+          const row = document.createElement('div');
+          row.className = 'flex justify-between items-center';
+          const left = document.createElement('span');
+          left.className = 'font-bold';
+          left.style.color = playerColor(slot);
+          const right = document.createElement('span');
+          if (slot === net.mySlot) {
+            const glyph = document.createElement('span');
+            glyph.className = 'notranslate'; glyph.setAttribute('translate', 'no');
+            glyph.textContent = mySkin().char;
+            left.appendChild(glyph);
+            left.appendChild(document.createTextNode(' YOU (P' + (slot + 1) + (slot === 0 ? ' HOST' : '') + ')'));
+            right.textContent = slot === 0 ? 'HOST' : (net.myReady ? 'READY ✓' : 'not ready');
+            right.className = (slot === 0 || net.myReady) ? 'text-emerald-300 font-bold' : 'text-neutral-400';
+          } else if (net.peers[slot] && net.peers[slot].connected !== false) {
+            const peer = net.peers[slot];
+            const glyph = document.createElement('span');
+            glyph.className = 'notranslate'; glyph.setAttribute('translate', 'no');
+            glyph.textContent = skinById(peer.skin).char;
+            left.appendChild(glyph);
+            left.appendChild(document.createTextNode(' ' + (peer.tag || 'PLAYER') +
+              ' (P' + (slot + 1) + (slot === 0 ? ' HOST' : '') + ')'));
+            right.textContent = slot === 0 ? 'HOST' : (peer.ready ? 'READY ✓' : 'not ready');
+            right.className = (slot === 0 || peer.ready) ? 'text-emerald-300 font-bold' : 'text-neutral-400';
+          } else {
+            left.textContent = 'P' + (slot + 1) + ' — empty slot';
+            left.style.color = '#525252';
+            right.textContent = 'waiting...';
+            right.className = 'text-neutral-500';
+          }
+          row.appendChild(left); row.appendChild(right);
+          list.appendChild(row);
         }
-        lobbyOther.style.color = remotePlayerColor();
-        const otR = document.getElementById('lobbyOtherReady');
-        if (!net.paired) {
-          otR.textContent = 'waiting...';
-          otR.className = 'text-neutral-400';
-        } else {
-          otR.textContent = net.otherReady ? 'READY ✓' : 'not ready';
-          otR.className = net.otherReady ? 'text-emerald-300 font-bold' : 'text-neutral-400';
-        }
+        paintRules();
+        const count = playerCount();
+        const guests = Object.keys(net.peers)
+          .map(k => parseInt(k, 10))
+          .filter(slot => slot !== net.mySlot && net.peers[slot].connected !== false);
+        const allGuestsReady = guests.length > 0 && guests.every(slot => slot === 0 || net.peers[slot].ready);
         const btn = document.getElementById('btnReady');
-        btn.textContent = net.myReady ? 'NOT READY' : 'READY';
-        if (!net.paired) {
+        if (net.role === 'host') {
+          btn.textContent = count < 2 ? 'WAITING FOR PLAYERS (1/4)'
+            : (!allGuestsReady ? 'WAITING FOR READY (' + count + '/4)' : 'START GAME (' + count + '/4)');
+          btn.disabled = !(count >= 2 && allGuestsReady);
+          btn.style.opacity = btn.disabled ? '0.55' : '1';
+        } else {
+          btn.textContent = net.myReady ? 'NOT READY' : 'READY';
+          btn.disabled = false;
+          btn.style.opacity = '1';
+        }
+        if (net.lobbyStarted) return;
+        if (count < 2) {
           setNetStatus(net.role === 'host'
-            ? "Waiting for the other player. Send them the code above."
-            : "Connecting to the room...", true);
-        } else if (net.myReady && !net.otherReady) {
-          setNetStatus("You are ready. Waiting for the other player.", true);
-        } else if (!net.myReady && net.otherReady) {
-          setNetStatus("The other player is ready. Press READY and you start together.", true);
-        } else if (!net.myReady && !net.otherReady) {
-          setNetStatus('You are in the room. Both press READY and you start together.', true);
+            ? 'Waiting for players. Send the code above (up to 4 players).'
+            : 'Connecting to the room...', true);
+        } else if (net.role === 'host' && allGuestsReady) {
+          setNetStatus('Everyone is ready. Press START GAME, or wait for more players (max 4).', true);
+        } else if (net.role === 'host') {
+          setNetStatus('Set the game rules, then start when everyone is READY.', true);
+        } else if (net.myReady) {
+          setNetStatus('You are ready. Waiting for the host to start.', true);
+        } else {
+          setNetStatus('Press READY when you are set. Rules: ' + rulesText() + '.', true);
         }
       }
 
-      // Solo l'host da' il via, quando entrambi sono pronti:
-      // manda il seed all'altro e partono insieme, stessa mappa.
+      // Solo l'host da' il via, con almeno 2 giocatori e tutti gli
+      // ospiti pronti: manda seed, regole e roster a tutti.
       function checkLobbyStart() {
-        if (net.role !== 'host' || !net.paired || net.lobbyStarted) return;
-        if (!net.myReady || !net.otherReady) return;
+        if (net.role !== 'host' || net.lobbyStarted) return false;
+        const guests = Object.keys(net.peers)
+          .map(k => parseInt(k, 10))
+          .filter(slot => slot !== 0 && net.peers[slot].connected !== false);
+        if (!guests.length || !guests.every(slot => net.peers[slot].ready)) return false;
         net.lobbyStarted = true;
+        net.paired = true;
         const seed = randomSeed();
         net.runSeed = seed;
         race.done = false;
-        sendNet({ type: 'start', goal: net.goal, mode: net.mode, seed });
+        sendNet({ type: 'start', goal: net.goal, mode: net.mode, rules: net.rules,
+          seed: seed, players: rosterPayload() });
         closeNet();
         startGame(seed);
+        return true;
       }
 
       function disconnectNet() {
         stopCoopRealtime();
         net.ally = null;
+        net.allies = {};
+        net.deadSlots = {};
+        net.peers = {};
+        net.mySlot = null;
         net.coopEvents = [];
         net.remote = null;
         net.role = null;
@@ -2978,6 +3280,63 @@
         updateHUD();
       }
 
+      // Un giocatore e' uscito: in lobby libera lo slot, in partita
+      // co-op il suo personaggio cade, in gara risulta eliminato.
+      function handlePeerLeft(slot) {
+        if (slot === 0 && net.role === 'client') {
+          // L'host e' il cervello: senza di lui la run finisce.
+          const wasStarted = net.lobbyStarted;
+          net.paired = false;
+          if (net.peers[0]) net.peers[0].connected = false;
+          paintLobby();
+          setNetStatus('The host left the room.', false);
+          if (wasStarted && state.started && !race.done) {
+            if (net.mode === 'coop') {
+              showCoopResult({ tag: 'The host', score: state.score, allDead: false });
+            } else {
+              log('The host left. Race over.', '#f87171');
+              state.over = true;
+              race.done = true;
+              finishRunOnAccount(false);
+            }
+          }
+          computeFOV(); updateHUD();
+          return;
+        }
+        const peer = net.peers[slot];
+        const tag = (peer && peer.tag) || ('P' + (slot + 1));
+        if (peer) { peer.connected = false; peer.ready = false; }
+        if (!net.lobbyStarted) {
+          delete net.peers[slot];
+          net.paired = playerCount() >= 2;
+          paintLobby();
+          setNetStatus(tag + ' left. Code still valid: ' + (net.roomCode || '').replace(ROOM_PREFIX, ''), false);
+          return;
+        }
+        if (net.mode === 'coop' && net.role === 'host' && net.allies[slot]) {
+          net.allies[slot].hp = 0;
+          teamLog(tag + ' disconnected and has fallen.', '#f87171', 'death', -1);
+          if (net.rules.deathEnds) {
+            // Caduta = fine run, anche da disconnessione.
+            state.over = true;
+            sendCoopSnapshot();
+            sendNet({ type: 'coop_end', tag: tag, score: state.score, floor: state.floor, allDead: false });
+            showCoopResult({ tag: tag, score: state.score, allDead: false });
+            return;
+          }
+          delete net.allies[slot];
+          if (peer) peer.remote = null;
+          mirrorAlliesRemote();
+          if (!checkCoopDeath()) sendCoopSnapshot();
+        } else if (net.mode !== 'coop') {
+          if (peer && peer.remote) { peer.remote.dead = true; peer.remote.hp = 0; }
+          log(tag + ' disconnected.', '#f87171');
+          if (net.role === 'host') checkRace('them');
+          updateHUD();
+        }
+        computeFOV(); updateHUD();
+      }
+
       function connectRelay(room, role) {
         disconnectNet();
         if (RELAY_HOST.startsWith('INSERISCI')) {
@@ -2994,10 +3353,13 @@
         }
         net.conn = ws;
         net.role = role;
+        net.mySlot = role === 'host' ? 0 : null;
+        net.peers = {};
         net.roomCode = room;
         net.paired = false;
         net.mode = (role === 'host') ? modeChoice : null;
         net.goal = (role === 'host') ? (modeChoice === 'coop' ? 'coop' : goalChoice) : null;
+        if (role === 'host') net.rules = { respawn: true, deathEnds: false };
         net.runSeed = (role === 'host') ? ((state.started && state.runSeed) ? state.runSeed : randomSeed()) : null;
         net.myReady = false;
         net.otherReady = false;
@@ -3016,7 +3378,7 @@
         ws.onopen = () => {
           clearTimeout(openTimer);
           if (net.conn !== ws) return;
-            paintLobby();
+          paintLobby();
         };
 
         ws.onmessage = (ev) => {
@@ -3028,32 +3390,42 @@
             const msgs = {
               notfound: 'Room not found: check the code (the host must have created the room).',
               busy: 'Code already in use: create another one.',
-              full: 'Room full.'
+              full: 'Room full (4 players).'
             };
             net.conn = null;
             net.role = null;
+            net.mySlot = null;
             net.paired = false;
             paintLobby();
             setNetStatus(msgs[data.reason] || 'Multiplayer server error.', false);
             try { ws.close(); } catch (e) {}
           } else if (data.type === '_joined') {
-            net.paired = true;
-            if (net.role === 'host') {
-              sendNet({ type: 'run', goal: net.goal, mode: net.mode, seed: net.runSeed });
+            // Relay nuovo: slot assegnato. Relay vecchio: niente
+            // slot, host P1 e ospite P2 come prima.
+            if (data.slot !== undefined && data.slot !== null) {
+              if (data.self) net.mySlot = data.slot;
+              else if (net.role === 'host' || net.mySlot !== null) peerInfo(data.slot).connected = true;
+              else net.mySlot = data.slot;
+            } else if (net.role === 'client' && net.mySlot === null) {
+              net.mySlot = 1;
             }
-            // Ci presentiamo: nome e se siamo gia' pronti.
-            sendNet({ type: 'hello', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal, skin: mySkin().id, trail: myTrail().id, light: myLight().id });
+            net.paired = playerCount() >= 2 || data.count >= 2 ||
+              (data.slot === undefined && true);
+            if (net.role === 'host' && data.self) {
+              // Stanza creata, in attesa di ospiti.
+            } else if (net.role === 'host') {
+              sendNet({ type: 'run', goal: net.goal, mode: net.mode, rules: net.rules,
+                seed: net.runSeed, players: rosterPayload() });
+              sendNet(helloPayload(true));
+            } else {
+              sendNet(helloPayload(false));
+            }
             paintLobby();
             syncPlayerNet();
           } else if (data.type === '_left') {
-            net.paired = false;
-            net.remote = null;
-            net.otherReady = false;
-            net.otherTag = '';
-            paintLobby();
-            setNetStatus(role === 'host' ? `The other player left. Code still valid: ${room.replace(ROOM_PREFIX, '')}` : 'The host left the room.', false);
-            computeFOV();
-            updateHUD();
+            const slot = data.slot !== undefined && data.slot !== null ? data.slot
+              : (net.role === 'host' ? 1 : 0);
+            handlePeerLeft(slot);
           } else {
             handleGameMessage(data);
           }
@@ -3068,12 +3440,12 @@
           if (net.conn !== ws) return;
           net.conn = null;
           net.paired = false;
-          net.remote = null;
           setNetStatus('Connection to the server lost.', false);
           computeFOV();
           updateHUD();
         };
       }
+
 
       function lightColor(val, lightId) {
         const ramp = lightById(lightId).ramp;
@@ -3123,8 +3495,15 @@
       // Sposta la camera in modo che il player stia al centro,
       // senza uscire dai bordi della mappa.
       function updateCamera() {
-        camX = Math.max(0, Math.min(MAP_W - viewCols, state.player.x - Math.floor(viewCols / 2)));
-        camY = Math.max(0, Math.min(MAP_H - viewRows, state.player.y - Math.floor(viewRows / 2)));
+        // Da morto in co-op (in attesa di respawn) la camera
+        // segue il compagno vivo piu' vicino.
+        let tx = state.player.x, ty = state.player.y;
+        if (state.player.hp <= 0 && net.mode === 'coop') {
+          const alive = remotePlayers().filter(r => r.hp > 0 && r.floor === state.floor);
+          if (alive.length) { tx = alive[0].x; ty = alive[0].y; }
+        }
+        camX = Math.max(0, Math.min(MAP_W - viewCols, tx - Math.floor(viewCols / 2)));
+        camY = Math.max(0, Math.min(MAP_H - viewRows, ty - Math.floor(viewRows / 2)));
       }
 
       // Da coordinate mappa a coordinate schermo, tenendo conto
@@ -3264,23 +3643,28 @@
           }
         }
 
-        // Altro giocatore (co-op e gara): sempre il simbolo
-        // della sua skin, anche @ base, mai & forzata. Il
-        // colore e' quello del suo ruolo: host P1 crema,
-        // ospite P2 azzurro, uguale su tutti e due gli schermi.
-        // Sua scia, sua luce sui blocchi (in computeFOV) e
-        // aloni dei suoi power-up restano i suoi.
-        const remoteSkin = skinById(net.remote && net.remote.skin);
-        const remoteTrail = trailById(net.remote && net.remote.trail);
-        if (net.remote && net.remote.floor === state.floor && (net.mode === 'coop' || (state.visible[net.remote.y] && state.visible[net.remote.y][net.remote.x]))) {
-          if (onScreen(net.remote.x, net.remote.y)) {
-            const rx = screenX(net.remote.x), ry = screenY(net.remote.y);
-            clearCell(net.remote.x, net.remote.y);
-            spawnDust('remote', net.remote.x, net.remote.y, remoteTrail);
-            drawPowerHalos(rx, ry, net.remote);
-            ctx.fillStyle = remotePlayerColor();
-            ctx.fillText(remoteSkin.char, rx, ry);
+        // Altri giocatori (co-op e gara): ognuno col simbolo
+        // della sua skin e il colore del suo slot (P1 crema,
+        // P2 azzurro, P3 verde, P4 rosa/viola), uguale su
+        // tutti gli schermi. Scia, luce e aloni sono i loro.
+        // I morti restano a terra come † finche' non respawnano.
+        for (const r of remotePlayers()) {
+          if (r.floor !== state.floor) continue;
+          if (net.mode !== 'coop' && !(state.visible[r.y] && state.visible[r.y][r.x])) continue;
+          if (!onScreen(r.x, r.y)) continue;
+          const rx = screenX(r.x), ry = screenY(r.y);
+          clearCell(r.x, r.y);
+          if (r.hp <= 0) {
+            ctx.fillStyle = playerColor(r.slot);
+            ctx.globalAlpha = 0.55;
+            ctx.fillText('†', rx, ry);
+            ctx.globalAlpha = 1;
+            continue;
           }
+          spawnDust('remote' + r.slot, r.x, r.y, trailById(r.trail));
+          drawPowerHalos(rx, ry, r);
+          ctx.fillStyle = playerColor(r.slot);
+          ctx.fillText(skinById(r.skin).char, rx, ry);
         }
 
         // Giocatore con la sua skin. In multigiocatore il
@@ -3289,12 +3673,16 @@
         // dagli aloni a cerchi, il simbolo non cambia colore.
         const skin = mySkin();
         const px2 = screenX(state.player.x), py2 = screenY(state.player.y);
-        clearCell(state.player.x, state.player.y);
-        spawnDust('me', state.player.x, state.player.y, myTrail());
-        drawDust(dt);
-        drawPowerHalos(px2, py2, state.player);
-        ctx.fillStyle = myPlayerColor();
-        ctx.fillText(skin.char, px2, py2);
+        if (onScreen(state.player.x, state.player.y)) {
+          clearCell(state.player.x, state.player.y);
+          spawnDust('me', state.player.x, state.player.y, myTrail());
+          drawDust(dt);
+          drawPowerHalos(px2, py2, state.player);
+          ctx.fillStyle = myPlayerColor();
+          ctx.fillText(state.player.hp <= 0 && net.mode === 'coop' ? '†' : skin.char, px2, py2);
+        } else {
+          drawDust(dt);
+        }
 
         requestAnimationFrame(render);
       }
@@ -3386,21 +3774,32 @@
         net.lastSnapSeq = 0;
         net.lastActionAt = -1000;
         net.lastClientActionAt = -1000;
+        net.lastIntentAt = {};
+        net.deadSlots = {};
         net.coopTickCount = 0;
+        net.allies = {};
+        net.ally = null;
         if (net.mode === 'coop' && net.role === 'host') {
-          net.ally = resetPlayer();
-          syncTeamProgress(state.player, net.ally);
-          placeAllyNearHost();
+          // Un personaggio simulato per ogni ospite in lobby.
+          const guestSlots = Object.keys(net.peers)
+            .map(k => parseInt(k, 10))
+            .filter(slot => slot >= 1 && slot <= 3 && net.peers[slot].connected !== false)
+            .sort();
+          if (!guestSlots.length) guestSlots.push(1); // host vecchio / relay vecchio
+          for (const slot of guestSlots) {
+            net.allies[slot] = resetPlayer();
+            syncTeamProgress(state.player, net.allies[slot]);
+          }
+          placeAlliesNearHost(false);
           startCoopRealtime();
           sendCoopSnapshot();
         } else if (net.mode === 'coop' && net.role === 'client') {
-          net.ally = null;
-          sendNet({ type: 'coop_ready' });
-        } else {
-          net.ally = null;
+          sendNet({ type: 'coop_ready', slot: net.mySlot });
         }
         updateHUD();
-        log(net.mode === 'coop' ? 'CO-OP real time: monsters move every half second and chase the nearest player. If one falls, it ends for both.' : 'Floor -1.', '#67e8f9');
+        log(net.mode === 'coop'
+          ? 'CO-OP real time: monsters chase the nearest player. Rules: ' + rulesText() + '.'
+          : 'Floor -1.', '#67e8f9');
         resize();
         syncPlayerNet();
       }
@@ -3422,8 +3821,8 @@
       const btnMode = document.getElementById('btnMode');
       function paintMode() {
         btnMode.textContent = modeChoice === 'coop'
-          ? 'CO-OP: together against the dungeon'
-          : "RACE: one against the other";
+          ? 'CO-OP: up to 4 together against the dungeon'
+          : 'RACE: up to 4 players';
         document.getElementById('goalRow').style.display = modeChoice === 'coop' ? 'none' : '';
       }
       btnMode.addEventListener('click', () => {
@@ -4188,13 +4587,32 @@
         disconnectNet();
         showNetScreen('choice');
       });
-      // PRONTO: avvisa l'altro. Quando siete pronti tutti e due
-      // la partita parte insieme, senza altri clic.
+      // Ospiti: PRONTO. Host: START quando sono pronti tutti
+      // (cosi' puo' aspettare il terzo e il quarto giocatore).
       document.getElementById('btnReady').addEventListener('click', () => {
+        if (net.role === 'host') { checkLobbyStart(); return; }
         net.myReady = !net.myReady;
-        sendNet({ type: 'ready', tag: myTag(), ready: net.myReady, mode: net.mode, goal: net.goal, skin: mySkin().id, trail: myTrail().id, light: myLight().id });
+        sendNet({ type: 'ready', slot: net.mySlot, tag: myTag(), ready: net.myReady,
+          mode: net.mode, goal: net.goal, skin: mySkin().id, trail: myTrail().id, light: myLight().id });
         paintLobby();
-        checkLobbyStart();
+      });
+      // Gamerules: le cambia solo l'host in lobby, gli ospiti
+      // le vedono aggiornate subito.
+      function broadcastRules() {
+        sendNet({ type: 'rules', slot: 0, mode: net.mode, goal: net.goal, rules: net.rules });
+        paintLobby();
+      }
+      document.getElementById('btnRuleRespawn').addEventListener('click', () => {
+        if (net.role !== 'host' || net.lobbyStarted) return;
+        net.rules.respawn = !net.rules.respawn;
+        if (net.rules.respawn) net.rules.deathEnds = false;
+        broadcastRules();
+      });
+      document.getElementById('btnRuleDeath').addEventListener('click', () => {
+        if (net.role !== 'host' || net.lobbyStarted) return;
+        net.rules.deathEnds = !net.rules.deathEnds;
+        if (net.rules.deathEnds) net.rules.respawn = false;
+        broadcastRules();
       });
 
       document.getElementById('btnHostRoom').addEventListener('click', () => {
@@ -4399,11 +4817,9 @@
         '<p>The boss <b>marks the tiles</b> it will hit: next turn it really hits there, so move. At half health it goes enraged.</p>' +
         '<p>Defeated, it gives gold, +2 potions and +2 oil.</p>' },
       { t: 'MULTIPLAYER AND RACE', h:
-        '<p>From the menu press ' + C('#fff', 'MULTIPLAYER') + '. One player presses ' + C('#fff', 'CREATE ROOM') + ' and sends the code (like K7X2); the other presses ' + C('#fff', 'JOIN ROOM') + ' and types it. In the lobby both press ' + C('#fff', 'READY') + ' and the run starts together, same map. The host picks ' + C('#fff', 'RACE') + ' (one against the other) or ' + C('#67e8f9', 'CO-OP') + ': co-op is slow real time, monsters move every half second and chase the nearest player, loot, gold, XP and enemies are shared, you descend together and if one falls it ends for both, no respawn. The host is the brain of the run, the guest only sends movements.</p>' +
-        '<p>Maps are the same for both, but each plays in their own world: you cannot hit each other. In race and co-op everyone shows their skin symbol and role colour: ' + C('#fde4a6', 'host P1 cream') + ', ' + C('#67e8f9', 'guest P2 cyan') + ', the same on both screens.</p>' +
-        '<p>' + C('#fff', 'Endless:') + ' last one standing wins, whoever dies loses and the run ends for both. ' + C('#fff', 'Floor 5, 10 or 15:') + ' first one there wins.</p>' +
-        '<p>If one dies, the other wins as soon as they beat their result (or finish too). The live standings show up top.</p>' +
-        '<p class="text-neutral-500">Enemies and items are not shared in real time: each player handles their own.</p>' }
+        '<p>From the menu press ' + C('#fff', 'MULTIPLAYER') + '. One player presses ' + C('#fff', 'CREATE ROOM') + ' and sends the code (like K7X2) to up to 3 friends; they press ' + C('#fff', 'JOIN ROOM') + ' and type it. Lobby: ' + C('#fde4a6', 'P1 cream') + ', ' + C('#67e8f9', 'P2 azure') + ', ' + C('#4ade80', 'P3 green') + ', ' + C('#e879f9', 'P4 pink') + ', everyone with their skin symbol. Guests press ' + C('#fff', 'READY') + ', the host sets the ' + C('#fff', 'GAME RULES') + ' (respawn on the next floor on/off, death ends the run or continue) and presses ' + C('#fff', 'START GAME') + '. Same map for everyone.</p>' +
+        '<p>The host picks ' + C('#fff', 'RACE') + ' (up to 4, first to the goal floor or last one standing; each plays in their own world, you cannot hit each other) or ' + C('#67e8f9', 'CO-OP') + ': slow real time, monsters move every half second and chase the nearest player, loot and XP are shared, you descend together. The host is the brain of the run, guests only send movements.</p>' +
+        '<p>With respawn on, fallen co-op players come back on the next floor at half health. With death set to continue, the team fights on while someone is alive.</p>' }
     ];
 
     var modal = document.getElementById('tutModal');
