@@ -405,6 +405,9 @@
         <button id="btnDaily" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer border border-cyan-300/70 text-cyan-200 hover:bg-cyan-950 active:scale-95 transition">
           DAILY SEED
         </button>
+        <button id="btnBossRush" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer border border-red-400/70 text-red-300 hover:bg-red-950 active:scale-95 transition">
+          BOSS RUSH
+        </button>
         <button id="btnOpenNetStart" class="btn-amber w-full py-2.5 rounded-xl font-bold text-xs tracking-[0.16em] cursor-pointer">
           MULTIPLAYER
         </button>
@@ -527,6 +530,28 @@
     </div>
   </div>
 
+  <!-- boss rush: solo, boss uno dopo l'altro, niente daily/co-op -->
+  <div id="bossRushOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
+    <div class="panel border border-red-500/50 rounded-2xl px-8 py-8 max-w-sm w-full text-center flex flex-col items-center gap-5 my-auto" style="max-height:92vh;overflow-y:auto">
+      <div class="text-red-400 font-extrabold tracking-[0.24em] text-base">BOSS RUSH</div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">Solo mode. No Daily Seed, no co-op, no normal record: only bosses, one arena after another. Its own online top 10 counts bosses down first (signed-in accounts).</div>
+      <div class="w-full text-left text-xs text-neutral-300 leading-loose border-y border-neutral-800 py-3">
+        <div><strong class="text-orange-400">1.</strong> <span class="notranslate" translate="no">炎</span> Ember Devourer</div>
+        <div><strong class="text-sky-400">2.</strong> <span class="notranslate" translate="no">音</span> Echo Sovereign</div>
+        <div><strong class="text-fuchsia-400">3.</strong> <span class="notranslate" translate="no">氷</span> Frost Heart</div>
+        <div class="text-neutral-500">Then the cycle repeats, stronger every time.</div>
+      </div>
+      <div class="text-[11px] text-neutral-400 leading-relaxed">You start at LVL 3 with 5 potions and 5 oil flasks. Every boss drops gold, +2 potions, +2 oil, restores HP and oil. Clearing a full cycle gives a bonus chest. Gold earned becomes dungeon coins at the end.</div>
+      <div id="bossRushBest" class="text-xs text-[#fde4a6] font-bold tracking-[0.14em]">BEST STAGE: -</div>
+      <div class="w-full">
+        <div class="text-red-300 font-extrabold tracking-[0.2em] text-xs mb-2">BOSS RUSH TOP 10</div>
+        <div id="bossRushLeaderboard" class="w-full text-sm text-neutral-300 leading-loose text-left">Loading Boss Rush leaderboard...</div>
+      </div>
+      <button id="btnBossRushStart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-red-500 text-white hover:bg-red-400 active:scale-95 transition">START BOSS RUSH</button>
+      <button id="btnBossRushBack" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.2em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">BACK</button>
+    </div>
+  </div>
+
   <!-- shop cosmetici: si paga con le monete del dungeon
        accumulate sull'account, prezzi da farmare giocando -->
   <div id="shopOverlay" class="fixed inset-0 z-30 hidden items-center justify-center bg-[#050507]/92 p-4 overflow-y-auto">
@@ -586,7 +611,9 @@
         <div class="flex justify-between"><span>SCORE</span><strong id="goScore" class="text-emerald-300">0</strong></div>
         <div class="flex justify-between pt-1 border-t border-neutral-800/70"><span>RECORD</span><strong id="goBest" class="text-[#fde4a6]">0</strong></div>
         <div id="goDailyRow" class="hidden justify-between pt-1 border-t border-neutral-800/70"><span>DAILY</span><strong id="goDaily" class="text-cyan-200"></strong></div>
+        <div id="goBossRow" class="hidden justify-between pt-1 border-t border-neutral-800/70"><span>BOSS RUSH</span><strong id="goBoss" class="text-red-300"></strong></div>
       </div>
+      <div id="goBossSave" class="hidden text-[11px] text-neutral-400 leading-relaxed"></div>
 
       <button id="btnRestart" class="w-full py-3 rounded-xl font-extrabold text-sm tracking-[0.18em] cursor-pointer bg-[#fde4a6] text-[#050507] hover:bg-white active:scale-95 transition">
         TRY AGAIN
@@ -1053,11 +1080,13 @@
         if (!runCounted) {
           runCounted = true;
           acc.games += 1;
-          acc.totalPoints += state.score;
-          acc.bestScore = Math.max(acc.bestScore, state.score);
-          acc.bestFloor = Math.max(acc.bestFloor, state.floor);
+          if (!state.bossRush) {
+            acc.totalPoints += state.score;
+            acc.bestScore = Math.max(acc.bestScore, state.score);
+            acc.bestFloor = Math.max(acc.bestFloor, state.floor);
+          }
           if (state.player) {
-            acc.bestGold = Math.max(acc.bestGold, state.player.gold);
+            if (!state.bossRush) acc.bestGold = Math.max(acc.bestGold, state.player.gold);
             // Monete del dungeon: l'oro della partita si
             // accumula sull'account per lo shop cosmetici.
             // In co-op ognuno accumula il proprio oro personale.
@@ -1227,6 +1256,121 @@
           });
       }
 
+
+      // ===== Classifica Boss Rush (separata) =====
+      // bossrush/{uid}: un documento per account col miglior
+      // risultato. Ordine: boss uccisi, poi stage, poi score,
+      // codificati in un solo campo rank, cosi' la query ordina
+      // su un campo solo e non serve un indice composto da
+      // creare in console. Classifica normale e Daily intoccate.
+      function bossRushRank(kills, stage, score) {
+        return Math.min(1000, Math.max(0, Math.floor(kills || 0))) * 1000000000 +
+          Math.min(999, Math.max(0, Math.floor(stage || 0))) * 1000000 +
+          Math.min(999999, Math.max(0, Math.floor(score || 0)));
+      }
+      function bossRushBetter(a, b) {
+        if (!b) return true;
+        return bossRushRank(a.kills, a.stage, a.score) >
+               bossRushRank(b.kills, b.stage, b.score);
+      }
+      function bossRushSaveMsg(text) {
+        const el = document.getElementById('goBossSave');
+        if (!el) return;
+        el.textContent = text || '';
+        el.classList.toggle('hidden', !text);
+      }
+      function loadBossRushLeaderboard() {
+        const box = document.getElementById('bossRushLeaderboard');
+        if (!box) return;
+        if (!fbDb) {
+          box.textContent = 'Boss Rush leaderboard unavailable offline. Solo play still works.';
+          return;
+        }
+        box.textContent = 'Loading Boss Rush leaderboard...';
+        fbDb.collection('bossrush').orderBy('rank', 'desc').limit(10).get()
+          .then(function (snap) {
+            box.textContent = '';
+            const rows = [];
+            snap.forEach(function (doc) {
+              const d = doc.data() || {};
+              rows.push({ name: d.name || 'PLAYER',
+                kills: Number(d.kills) || 0, stage: Number(d.stage) || 1,
+                score: Number(d.score) || 0,
+                rank: Number(d.rank) || bossRushRank(d.kills, d.stage, d.score),
+                me: onlineUser && doc.id === onlineUser.uid });
+            });
+            if (!rows.length) {
+              box.textContent = 'No Boss Rush records yet. Be the first.';
+              return;
+            }
+            rows.sort(function (a, b) { return b.rank - a.rank; });
+            rows.slice(0, 10).forEach(function (r, i) {
+              const row = document.createElement('div');
+              row.className = 'flex justify-between gap-3';
+              row.style.fontSize = '12px';
+              const left = document.createElement('span');
+              left.style.overflow = 'hidden';
+              left.style.textOverflow = 'ellipsis';
+              left.style.whiteSpace = 'nowrap';
+              left.textContent = (i + 1) + '. ' + r.name + (r.me ? ' (you)' : '');
+              if (r.me) left.className = 'text-red-300 font-bold';
+              const right = document.createElement('strong');
+              right.className = 'text-[#fde4a6]';
+              right.style.whiteSpace = 'nowrap';
+              right.textContent = r.kills + ' boss · st' + r.stage + ' · ' + r.score;
+              row.appendChild(left);
+              row.appendChild(right);
+              box.appendChild(row);
+            });
+          })
+          .catch(function (err) {
+            box.textContent = 'Boss Rush leaderboard unreadable: ' + ((err && err.code) || 'network error') +
+              '. The Firestore rules need the bossrush collection (see REGOLE_FIRESTORE.txt).';
+          });
+      }
+      // Salva il miglior risultato Boss Rush a fine run (morte o
+      // uscita al menu), solo account online, solo se batte il
+      // record gia' sul server: una run peggiore non lo abbassa
+      // mai. Senza account o senza regole ripubblicate fallisce
+      // pulito con un messaggio: run e record locale restano.
+      function saveBossRushScore() {
+        if (!state.bossRush || state.bossRushSubmitted) return;
+        const kills = Math.max(0, Math.floor(state.bossRushKills || 0));
+        if (kills < 1) {
+          bossRushSaveMsg('Defeat at least one boss to enter the Boss Rush top 10.');
+          return;
+        }
+        if (!fbDb || !onlineUser || !onlineProfile) {
+          bossRushSaveMsg('Sign in with an online account to enter the Boss Rush top 10. Your local best is saved.');
+          return;
+        }
+        state.bossRushSubmitted = true;
+        const entry = { name: onlineProfile.name, kills: kills,
+          stage: Math.max(1, Math.floor(state.bossRushStage || 1)),
+          score: Math.max(0, Math.floor(state.score || 0)) };
+        entry.rank = bossRushRank(entry.kills, entry.stage, entry.score);
+        const ref = fbDb.collection('bossrush').doc(onlineUser.uid);
+        fbDb.runTransaction(function (tx) {
+          return tx.get(ref).then(function (snap) {
+            const old = snap.exists ? (snap.data() || {}) : null;
+            if (old && !bossRushBetter(entry, old) && old.name === entry.name) return old;
+            tx.set(ref, { name: entry.name, kills: entry.kills,
+              stage: entry.stage, score: entry.score, rank: entry.rank,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+            return entry;
+          });
+        }).then(function (saved) {
+          bossRushSaveMsg(saved === entry
+            ? 'Boss Rush record saved online: ' + entry.kills + ' boss down.'
+            : 'Your online Boss Rush best stands: ' + (saved.kills || 0) + ' boss down.');
+          loadBossRushLeaderboard();
+        }).catch(function (err) {
+          state.bossRushSubmitted = false;
+          bossRushSaveMsg('Could not save the Boss Rush record online (' +
+            ((err && err.code) || 'network error') +
+            '). Local best saved; the Firestore rules need the bossrush collection.');
+        });
+      }
 
       // ===== Daily Seed =====
       // Data UTC: a mezzanotte UTC cambia per tutti insieme.
@@ -1553,7 +1697,11 @@
         dailyDate: '',
         dailySeed: 0,
         dailySubmitted: false,
-        dailyCrosses: [] // † condivise morti ranked di oggi
+        dailyCrosses: [], // † condivise morti ranked di oggi
+        bossRush: false, // solo: boss in sequenza, fuori da daily/co-op
+        bossRushStage: 0, // 1 Ember, 2 Echo, 3 Frost, poi ciclo + forte
+        bossRushKills: 0,
+        bossRushSubmitted: false
       };
 
       function resetPlayer() {
@@ -1564,7 +1712,7 @@
           atkMin: 12, atkMax: 16,
           lv: 1, xp: 0, nextXp: 50,
           gold: 0, potions: 3, flasks: 3,
-          power: { furia: 0, scudo: 0, gelo: 0 }, powerFresh: {}
+          power: { furia: 0, scudo: 0, gelo: 0, olio: 0 }, powerFresh: {}
         };
       }
 
@@ -1646,9 +1794,10 @@
       }
 
       // ===== Power-up trovati nel dungeon =====
-      // Si attivano subito raccogliendoli. Rage e Freeze durano
-      // a lungo: 20 turni da solo, 20 secondi in co-op (tick da
-      // mezzo secondo). Shield invece non va a tempo: blocca
+      // Si attivano subito raccogliendoli. Rage, Freeze e
+      // Oil Ward durano a lungo: 20 turni da solo, 20 secondi
+      // in co-op (tick da mezzo secondo). Shield invece non
+      // va a tempo: blocca
       // del tutto i prossimi 3 danni nemici e si consuma a
       // ogni colpo subito, poi finisce.
       // Personali: in co-op li applica solo l'host e viaggiano
@@ -1658,10 +1807,11 @@
       const POWERUPS = {
         power_furia: { key: 'furia', char: 'R', name: 'RAGE', color: '#f87171', dur: 20, desc: 'damage x2' },
         power_scudo: { key: 'scudo', char: 'S', name: 'SHIELD', color: '#7dd3fc', charges: 3, desc: 'blocks the next 3 enemy hits' },
-        power_gelo:  { key: 'gelo',  char: 'F', name: 'FREEZE',  color: '#a5f3fc', dur: 20, desc: 'enemies frozen (boss immune)' }
+        power_gelo:  { key: 'gelo',  char: 'F', name: 'FREEZE',  color: '#a5f3fc', dur: 20, desc: 'enemies frozen (boss immune)' },
+        power_olio:  { key: 'olio',  char: 'O', name: 'OIL WARD', color: '#fbbf24', dur: 20, desc: 'oil does not drain' }
       };
       function ensurePower(pl) {
-        if (!pl.power) pl.power = { furia: 0, scudo: 0, gelo: 0 };
+        if (!pl.power) pl.power = { furia: 0, scudo: 0, gelo: 0, olio: 0 };
         if (!pl.powerFresh) pl.powerFresh = {};
         // Vecchi valori Shield erano secondi di timer: ora sono
         // cariche, massimo 3.
@@ -1669,6 +1819,16 @@
         return pl.power;
       }
       function powerLeft(pl, key) { return pl ? (ensurePower(pl)[key] || 0) : 0; }
+      // Oil Ward (O maiuscola a terra): finche' e' attiva
+      // l'olio non cala, ne' col drain normale ne' col drain
+      // del Frost Heart. Non ricarica olio: a olio 0 il gelo
+      // continua a fare danno. Ritorna quanto olio e' calato.
+      function drainOil(pl, amount) {
+        if (!pl || amount <= 0 || powerLeft(pl, 'olio') > 0) return 0;
+        const before = pl.oil;
+        pl.oil = Math.max(0, pl.oil - amount);
+        return before - pl.oil;
+      }
       // Danno che il giocatore fa: Furia raddoppia.
       function playerDamage(pl) {
         const dmg = randInt(pl.atkMin, pl.atkMax);
@@ -1714,6 +1874,63 @@
           if (pw[def.key] === 0) ended.push(def);
         }
         return ended;
+      }
+
+      // ===== Power-up dei mostri =====
+      // Alcuni mostri normali nascono con Shield o Rage, come il
+      // player: alone pulsante (blu scudo, rosso rage), simbolo
+      // invariato. Piano 1: nessuno. Dal piano 2: 6%, +2% a
+      // piano, massimo 24%. Meta' Shield (2 cariche, blocca
+      // colpi interi del player), meta' Rage (+50% danno per 10
+      // turni da solo, 10 secondi in co-op). Boss ed elite
+      // esclusi. Ucciderli da' +50% XP.
+      // Lo spawn usa lo rng del piano: nel Daily e in gara con
+      // stesso seed e' deterministico per tutti; in co-op decide
+      // l'host e lo stato viaggia nello snapshot (enemies intero,
+      // cariche incluse), l'ospite disegna alone e puntini.
+      const ENEMY_SHIELD_CHARGES = 2;
+      const ENEMY_RAGE_TURNS = 10;
+      const ENEMY_RAGE_MULT = 1.5;
+      function monsterPowerChance(floor) {
+        if (floor < 2) return 0;
+        return Math.min(0.24, 0.06 + (floor - 2) * 0.02);
+      }
+      function rollMonsterPower(floor, rng) {
+        const chance = monsterPowerChance(floor);
+        if (chance <= 0 || rng() >= chance) return null;
+        return rng() < 0.5 ? 'shield' : 'rage';
+      }
+      // Colpo del player su un mostro: Shield blocca tutto il
+      // colpo e consuma una carica, HP invariati. A cariche
+      // finite il power-up sparisce (e il nome torna normale).
+      function applyHitToEnemy(e, dmg) {
+        if (e && e.power === 'shield' && (e.shieldCharges || 0) > 0) {
+          e.shieldCharges--;
+          if (e.shieldCharges <= 0) {
+            e.power = null;
+            e.name = String(e.name || '').replace(/^Shielded /, '');
+          }
+          return { blocked: true, dealt: 0, chargesLeft: Math.max(0, e.shieldCharges) };
+        }
+        e.hp -= dmg;
+        return { blocked: false, dealt: dmg, chargesLeft: 0 };
+      }
+      // Danno del mostro: Rage lo aumenta del 50% finche' dura.
+      function enemyDamageRoll(e, baseDmg) {
+        return (e && e.power === 'rage' && (e.rageTurns || 0) > 0)
+          ? Math.ceil(baseDmg * ENEMY_RAGE_MULT) : baseDmg;
+      }
+      // Scala la Rage di amount (1 turno da solo, 0.5s in co-op).
+      // true se e' appena scaduta.
+      function tickEnemyPower(e, amount) {
+        if (!e || e.power !== 'rage' || (e.rageTurns || 0) <= 0) return false;
+        e.rageTurns = Math.max(0, e.rageTurns - amount);
+        if (e.rageTurns === 0) {
+          e.power = null;
+          e.name = String(e.name || '').replace(/^Raging /, '');
+          return true;
+        }
+        return false;
       }
 
       // ===== Cosmetici: tre categorie indipendenti =====
@@ -1834,7 +2051,7 @@
       }
       // Aloni power-up: cerchi pulsanti attorno al personaggio,
       // uno per power-up attivo (Rage rosso, Shield blu, Freeze
-      // ghiaccio). Il simbolo resta del suo colore.
+      // ghiaccio, Oil Ward ambra). Il simbolo resta suo.
       function drawPowerHalos(px, py, pl) {
         if (!pl) return;
         const actives = Object.values(POWERUPS).filter(d => powerLeft(pl, d.key) > 0);
@@ -1854,6 +2071,38 @@
           ctx.stroke();
           ctx.globalAlpha = 1;
         });
+      }
+      // Alone del mostro con power-up: stessi anelli pulsanti
+      // del player (blu Shield, rosso Rage), simbolo suo. Per
+      // lo Shield i puntini in alto dicono le cariche rimaste,
+      // cosi' anche l'ospite in co-op le vede dallo snapshot.
+      function drawMonsterPowerHalo(px, py, e) {
+        if (!e || !e.power) return;
+        const shield = e.power === 'shield';
+        const color = shield ? '#7dd3fc' : '#f87171';
+        const pulse = 0.5 + 0.5 * Math.sin(time * 6 + e.x * 1.3 + e.y);
+        const r = Math.min(cellW, cellH) * (0.52 + pulse * 0.10);
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.45 + pulse * 0.45;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, py, r * 0.72, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.20 + pulse * 0.25;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (shield) {
+          const charges = Math.max(0, e.shieldCharges || 0);
+          ctx.fillStyle = color;
+          for (let i = 0; i < charges; i++) {
+            ctx.beginPath();
+            ctx.arc(px + (i - (charges - 1) / 2) * 7, py - cellH / 2 + 3, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
       // Scia di polvere: pixel piccolini random che nascono
       // dietro chi cammina, si muovono piano e svaniscono.
@@ -1899,7 +2148,7 @@
         renderRaceBar();
         const p = state.player;
         const saved = loadSave();
-        document.getElementById('hudFloor').textContent = `-${state.floor}`;
+        document.getElementById('hudFloor').textContent = state.bossRush ? ('BOSS ' + state.bossRushStage) : `-${state.floor}`;
         document.getElementById('hudLv').textContent = p.lv;
         document.getElementById('hudHp').textContent = `${Math.max(0, p.hp)}/${p.maxHp}`;
         document.getElementById('hudOil').textContent = `${Math.max(0, Math.ceil(p.oil))}`;
@@ -1915,7 +2164,7 @@
             const sp = document.createElement('span');
             sp.style.color = d.color;
             // Shield mostra le cariche rimaste (x3, x2, x1),
-            // Rage/Freeze i turni o secondi rimasti.
+            // Rage/Freeze/Oil Ward turni o secondi rimasti.
             const glyph = document.createElement('span');
             glyph.className = 'notranslate'; glyph.setAttribute('translate', 'no');
             glyph.textContent = d.char;
@@ -1932,8 +2181,9 @@
         // Il record in alto e' quello dell'account attivo, non quello
         // locale del dispositivo: cambiando account cambia anche lui.
         const acc = currentAccount();
-        document.getElementById('hudRecord').textContent =
-          Math.max(acc ? acc.bestScore : saved.bestScore, state.score);
+        document.getElementById('hudRecord').textContent = state.bossRush
+          ? (acc ? acc.bestScore : saved.bestScore)
+          : Math.max(acc ? acc.bestScore : saved.bestScore, state.score);
 
         const badge = document.getElementById('p2Badge');
         const othersHere = remotePlayers().filter(r => r.floor === state.floor);
@@ -1950,7 +2200,8 @@
         const boss = getActiveBoss();
         if (boss) {
           bossBarWrap.classList.remove('hidden'); bossBarWrap.classList.add('flex');
-          bossNameEl.textContent = boss.enraged ? `${boss.name} (ENRAGED)` : boss.name;
+          bossNameEl.textContent = (state.bossRush ? ('STAGE ' + state.bossRushStage + ' · ') : '') +
+            (boss.enraged ? `${boss.name} (ENRAGED)` : boss.name);
           const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
           bossHpFillEl.style.width = `${pct}%`;
           bossHpTextEl.textContent = `${Math.max(0, boss.hp)}/${boss.maxHp}`;
@@ -1989,29 +2240,46 @@
         const isElite = floor >= 3 && rng() < diff.eliteChance;
         const eliteMult = isElite ? 1.45 : 1;
         const hp = Math.round(tpl.hp * diff.enemyHpMult * eliteMult);
+        // Power-up del mostro: mai elite, mai piano 1. Lo rng e'
+        // quello del piano, quindi Daily/gara deterministici.
+        const power = isElite ? null : rollMonsterPower(floor, rng);
         return {
           x, y,
           char: tpl.char,
-          name: isElite ? `Burning ${tpl.name}` : tpl.name,
+          name: isElite ? `Burning ${tpl.name}`
+            : (power === 'shield' ? `Shielded ${tpl.name}`
+            : (power === 'rage' ? `Raging ${tpl.name}` : tpl.name)),
           hp,
           maxHp: hp,
           atkMin: tpl.atkMin + diff.enemyAtkBonus + (isElite ? 1 : 0),
           atkMax: tpl.atkMax + diff.enemyAtkBonus + (isElite ? 2 : 0),
-          xp: Math.round(tpl.xp * (isElite ? 1.5 : 1)),
+          xp: Math.round(tpl.xp * (isElite || power ? 1.5 : 1)),
           color: isElite ? '#fb7185' : tpl.color,
-          isElite
+          isElite,
+          power: power,
+          shieldCharges: power === 'shield' ? ENEMY_SHIELD_CHARGES : 0,
+          rageTurns: power === 'rage' ? ENEMY_RAGE_TURNS : 0
         };
       }
 
       function createBossForFloor(floor, x, y) {
-        const tier = Math.min(BOSSES.length - 1, Math.floor(floor / 5) - 1);
-        const scale = 1 + Math.max(0, Math.floor(floor / 5) - 3) * 0.35;
+        // Boss Rush: sequenza fissa Ember -> Echo -> Frost,
+        // poi si ripete piu' forte a ogni ciclo completo.
+        const rushStage = state.bossRush ? Math.max(1, state.bossRushStage || 1) : 0;
+        const tier = rushStage
+          ? (rushStage - 1) % BOSSES.length
+          : Math.min(BOSSES.length - 1, Math.floor(floor / 5) - 1);
+        const scale = rushStage
+          ? 1 + Math.floor((rushStage - 1) / BOSSES.length) * 0.35
+          : 1 + Math.max(0, Math.floor(floor / 5) - 3) * 0.35;
         const tpl = BOSSES[tier];
+        const cycle = rushStage ? Math.floor((rushStage - 1) / BOSSES.length) : 0;
+        const suffix = cycle > 0 ? ' ' + ['II','III','IV','V','VI','VII','VIII','IX','X'][Math.min(8, cycle - 1)] : '';
         const hp = Math.round(tpl.baseHp * scale);
         return {
           x, y,
           char: tpl.char,
-          name: tpl.name,
+          name: tpl.name + suffix,
           hp,
           maxHp: hp,
           atkMin: Math.round(tpl.atkMin * scale),
@@ -2109,7 +2377,7 @@
         const last = rooms[rooms.length - 1];
         state.map[last.cy][last.cx] = STAIRS;
 
-        const isBossFloor = state.floor % 5 === 0;
+        const isBossFloor = state.bossRush || state.floor % 5 === 0;
 
         rooms.forEach((r, idx) => {
           if (idx === 0 || rng() < 0.72) {
@@ -2133,7 +2401,7 @@
             }
           }
 
-          if (rng() < 0.70) {
+          if (!state.bossRush && rng() < 0.70) {
             const ex = r.x + Math.floor(rng() * r.w);
             const ey = r.y + Math.floor(rng() * r.h);
             if (state.map[ey][ex] === FLOOR && !isOccupied(ex, ey)) {
@@ -2143,7 +2411,7 @@
             }
           }
 
-          if (rng() < diff.extraEnemyChance) {
+          if (!state.bossRush && rng() < diff.extraEnemyChance) {
             const ex = r.x + Math.floor(rng() * r.w);
             const ey = r.y + Math.floor(rng() * r.h);
             if (state.map[ey][ex] === FLOOR && !isOccupied(ex, ey)) {
@@ -2184,7 +2452,9 @@
           const boss = createBossForFloor(state.floor, bx, by);
           state.enemies.push(boss);
           SFX.boss();
-          log(`BOSS: ${boss.name}! The stairs are sealed.`, '#f97316');
+          log(state.bossRush
+            ? `BOSS RUSH STAGE ${state.bossRushStage}: ${boss.name}! The stairs are sealed.`
+            : `BOSS: ${boss.name}! The stairs are sealed.`, '#f97316');
         }
 
         // Nomi stabili per nemici, oggetti e bracieri: in co-op
@@ -2569,7 +2839,7 @@
         if (eIdx !== -1) {
           const e = state.enemies[eIdx];
           const dmg = playerDamage(actor);
-          e.hp -= dmg;
+          const hit = applyHitToEnemy(e, dmg);
           if (slot === 0) { SFX.hit(); triggerHitFX(false); }
           if (e.hp <= 0) {
             state.enemies.splice(eIdx, 1);
@@ -2594,7 +2864,8 @@
             }
             checkLevelUp(actor);
           } else {
-            teamLog(actorTag + ' hits ' + e.name + ': ' + dmg + '.', '#4ade80', 'hit', slot);
+            if (hit.blocked) teamLog(actorTag + ': ' + e.name + "'s SHIELD blocks the hit! Charges left: " + hit.chargesLeft + '.', '#7dd3fc', 'power', slot);
+            else teamLog(actorTag + ' hits ' + e.name + ': ' + dmg + '.', '#4ade80', 'hit', slot);
           }
           for (const m of coopTeam()) if (m.p !== actor) syncTeamProgress(actor, m.p);
         } else if (state.map[ny][nx] !== WALL) {
@@ -2693,7 +2964,7 @@
 
         for (const pl of players) {
           if (pl.p.hp <= 0) continue;
-          pl.p.oil = Math.max(0, pl.p.oil - diff.oilDrain * 0.3);
+          drainOil(pl.p, diff.oilDrain * 0.3);
           if (pl.p.oil <= 0 && net.coopTickCount % 4 === 0) {
             const coldDmg = state.floor >= 5 ? 2 : 1;
             pl.p.hp -= coldDmg;
@@ -2710,6 +2981,10 @@
           }
         }
         const frozen = players.some(pl => pl.p.hp > 0 && powerLeft(pl.p, 'gelo') > 0);
+        for (const e of state.enemies) {
+          if (tickEnemyPower(e, 0.5) && state.visible[e.y] && state.visible[e.y][e.x])
+            teamLog(e.name + "'s RAGE ended.", '#737373', '', -1);
+        }
 
         const actors = state.enemies.slice();
         for (const e of actors) {
@@ -2735,10 +3010,10 @@
           if (targetDist < 1.5) {
             if (e.atkCd > 0) continue;
             e.atkCd = 2;
-            const dmg = enemyDamage(target.p, randInt(e.atkMin, e.atkMax));
+            const dmg = enemyDamage(target.p, enemyDamageRoll(e, randInt(e.atkMin, e.atkMax)));
             target.p.hp -= dmg;
             if (e.isBoss && e.pattern === 'frostCross') {
-              target.p.oil = Math.max(0, target.p.oil - 6);
+              drainOil(target.p, 6);
             }
             if (target.slot === 0 && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
             if (dmg === 0) {
@@ -3049,7 +3324,7 @@
           if (eIdx !== -1) {
             const e = state.enemies[eIdx];
             const dmg = playerDamage(p);
-            e.hp -= dmg;
+            const hit = applyHitToEnemy(e, dmg);
             SFX.hit();
             triggerHitFX(false);
             if (e.hp <= 0) {
@@ -3058,11 +3333,30 @@
               state.score += e.xp * 2;
               SFX.kill();
               if (e.isBoss) {
-                log(`${e.name} defeated! The stairs are unsealed!`, '#fde047');
-                p.gold += 80 + state.floor * 15;
-                p.potions += 2;
-                p.flasks += 2;
-                state.score += 300;
+                if (state.bossRush) {
+                  state.bossRushKills++;
+                  const stage = Math.max(1, state.bossRushStage || 1);
+                  const cycle = Math.floor((stage - 1) / BOSSES.length);
+                  const tier = (stage - 1) % BOSSES.length;
+                  let goldReward = [150, 250, 400][tier] + cycle * 150;
+                  let scoreReward = [300, 500, 800][tier] + cycle * 300;
+                  const cycleClear = tier === BOSSES.length - 1;
+                  if (cycleClear) { goldReward += 500 + cycle * 250; scoreReward += 1000; }
+                  p.gold += goldReward;
+                  p.potions += 2;
+                  p.flasks += 2;
+                  p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.4));
+                  p.oil = p.maxOil;
+                  state.score += scoreReward;
+                  log(`${e.name} defeated! +${goldReward} gold, +2 potions, +2 oil, HP and oil restored.` +
+                    (cycleClear ? ' CYCLE CLEAR bonus chest!' : '') + ' Take the stairs for the next boss.', '#fde047');
+                } else {
+                  log(`${e.name} defeated! The stairs are unsealed!`, '#fde047');
+                  p.gold += 80 + state.floor * 15;
+                  p.potions += 2;
+                  p.flasks += 2;
+                  state.score += 300;
+                }
               } else {
                 log(`${e.name} eliminated. +${e.xp} XP.`, '#fde047');
                 const drop = killDropRoll(e);
@@ -3073,7 +3367,8 @@
               }
               checkLevelUp();
             } else {
-              log(`You hit ${e.name}: ${dmg}.`, '#4ade80');
+              if (hit.blocked) log(`${e.name}'s SHIELD blocks your hit! Charges left: ${hit.chargesLeft}.`, '#7dd3fc');
+              else log(`You hit ${e.name}: ${dmg}.`, '#4ade80');
             }
           } else if (state.map[ny][nx] !== WALL) {
             SFX.step();
@@ -3106,10 +3401,13 @@
               if (boss) {
                 log(`The stairs are sealed by ${boss.name}!`, '#f97316');
               } else {
-                state.floor++;
+                if (state.bossRush) {
+                  state.bossRushStage++;
+                  state.floor = state.bossRushStage * 5;
+                } else state.floor++;
                 SFX.stairs();
                 state.score += 100;
-                log(`Floor -${state.floor}.`, '#67e8f9');
+                log(state.bossRush ? `BOSS RUSH STAGE ${state.bossRushStage}.` : `Floor -${state.floor}.`, '#67e8f9');
                 generateFloor();
                 computeFOV();
                 updateHUD();
@@ -3204,7 +3502,7 @@
             for (const v of hitList) {
               const dmg = enemyDamage(v.p, baseDmg);
               v.p.hp -= dmg;
-              if (boss.pattern === 'frostCross') v.p.oil = Math.max(0, v.p.oil - 10);
+              const oilDrained = boss.pattern === 'frostCross' ? drainOil(v.p, 10) : 0;
               if (isCoopHost()) {
                 if (v.slot === 0 && dmg > 0) { SFX.hurt(); triggerHitFX(true); }
                 if (dmg === 0) {
@@ -3214,11 +3512,11 @@
                 }
               } else if (dmg === 0) {
                 log(`SHIELD blocks ${boss.name}! Charges left: ${powerLeft(v.p, 'scudo')}.`, '#7dd3fc');
-                if (boss.pattern === 'frostCross') log('Frost drains -10 oil!', '#38bdf8');
+                if (oilDrained > 0) log('Frost drains -10 oil!', '#38bdf8');
               } else {
                 SFX.hurt(); triggerHitFX(true);
                 log(`${boss.name} slams you: -${dmg} HP!`, '#ef4444');
-                if (boss.pattern === 'frostCross') log('Frost drains -10 oil!', '#38bdf8');
+                if (oilDrained > 0) log('Frost drains -10 oil!', '#38bdf8');
               }
             }
           }
@@ -3266,7 +3564,7 @@
         if (isCoop()) return;
         const p = state.player;
         const diff = getDifficulty(state.floor);
-        p.oil = Math.max(0, p.oil - diff.oilDrain);
+        drainOil(p, diff.oilDrain);
         if (p.oil <= 0) {
           const coldDmg = state.floor >= 5 ? 2 : 1;
           p.hp -= coldDmg;
@@ -3282,7 +3580,7 @@
 
           const dist = Math.hypot(p.x - e.x, p.y - e.y);
           if (dist < 1.5) {
-            const dmg = enemyDamage(p, randInt(e.atkMin, e.atkMax));
+            const dmg = enemyDamage(p, enemyDamageRoll(e, randInt(e.atkMin, e.atkMax)));
             p.hp -= dmg;
             if (dmg === 0) {
               log(`SHIELD blocks ${e.name}! Charges left: ${powerLeft(p, 'scudo')}.`, '#7dd3fc');
@@ -3292,7 +3590,7 @@
               log(`${e.name}: -${dmg} HP.`, '#fb7185');
             }
             if (e.isBoss && e.pattern === 'frostCross') {
-              p.oil = Math.max(0, p.oil - 6);
+              drainOil(p, 6);
             }
           } else if (dist <= (e.isBoss ? 8.0 : 4.8) && (state.visible[e.y][e.x] || e.isBoss)) {
             const tgt = p;
@@ -3314,6 +3612,10 @@
         }
 
         for (const def of tickPower(p, 1)) log(def.name + ' ended.', '#737373');
+        for (const e of state.enemies) {
+          if (tickEnemyPower(e, 1) && state.visible[e.y] && state.visible[e.y][e.x])
+            log(e.name + "'s RAGE ended.", '#737373');
+        }
 
         if (p.hp <= 0) {
           p.hp = 0;
@@ -3344,7 +3646,16 @@
             // e gli eliminati guardano fino al risultato.
           } else {
             state.over = true;
-            const saved = saveStats(state.score, state.floor, p.gold, tag);
+            const saved = state.bossRush ? loadSave() : saveStats(state.score, state.floor, p.gold, tag);
+            let bossBest = 0;
+            if (state.bossRush) {
+              try {
+                bossBest = Math.max(parseInt(localStorage.getItem('brace_bossrush_best') || '0', 10) || 0,
+                  state.bossRushKills || 0);
+                localStorage.setItem('brace_bossrush_best', String(bossBest));
+              } catch (e) { bossBest = state.bossRushKills || 0; }
+              saveBossRushScore();
+            }
             finishRunOnAccount(false);
             submitDailyScore();
             const goDailyRow = document.getElementById('goDailyRow');
@@ -3357,7 +3668,16 @@
               goDailyRow.classList.add('hidden');
               goDailyRow.classList.remove('flex');
             }
-            document.getElementById('goFloor').textContent = `-${state.floor}`;
+            document.getElementById('goFloor').textContent = state.bossRush ? ('STAGE ' + state.bossRushStage) : `-${state.floor}`;
+            const goBossRow = document.getElementById('goBossRow');
+            if (state.bossRush) {
+              goBossRow.classList.remove('hidden'); goBossRow.classList.add('flex');
+              document.getElementById('goBoss').textContent =
+                state.bossRushKills + ' boss down · best ' + bossBest;
+            } else {
+              goBossRow.classList.add('hidden'); goBossRow.classList.remove('flex');
+              bossRushSaveMsg('');
+            }
             document.getElementById('goGold').textContent = p.gold;
             document.getElementById('goScore').textContent = state.score;
             document.getElementById('goBest').textContent = saved.bestScore;
@@ -3939,8 +4259,22 @@
               ctx.fillStyle = tile === WALL ? '#23232b' : '#121218';
               ctx.fillText(tile === STAIRS ? (activeBoss ? 'X' : '>') : tile, px, py);
             } else if (tile === STAIRS) {
-              ctx.fillStyle = activeBoss ? '#ef4444' : '#67e8f9';
-              ctx.fillText(activeBoss ? 'X' : '>', px, py);
+              // Scala che cambia solo colore, "guarda sono qui":
+              // niente cerchio/anello, il glifo > passa dolcemente
+              // da ciano a bianco e ritorno, solo quando la
+              // casella e' visibile (in nebbia resta il glifo
+              // spento di sempre). Sigillata dal boss: X che
+              // cambia tonalita' di rosso, resta chiaramente
+              // chiusa. Glifo, font e cella invariati.
+              const sealed = !!activeBoss;
+              const pulse = opts.fx
+                ? 0.5 + 0.5 * Math.sin(time * (sealed ? 2.4 : 4.2))
+                : 0.5;
+              const mix = (a, b) => Math.round(a + (b - a) * pulse);
+              ctx.fillStyle = sealed
+                ? `rgb(${mix(153, 239)}, ${mix(27, 68)}, ${mix(27, 68)})`
+                : `rgb(${mix(103, 255)}, ${mix(232, 255)}, ${mix(249, 255)})`;
+              ctx.fillText(sealed ? 'X' : '>', px, py);
             } else if (tile === WALL) {
               ctx.fillStyle = lightColor(Math.min(1, lv * 0.96), state.lightTint[y][x]);
               ctx.fillText('#', px, py);
@@ -4019,8 +4353,11 @@
             if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
             ctx.font = `600 ${fontSize}px 'JetBrains Mono', 'Courier New', monospace`;
           } else {
-            ctx.fillStyle = e.color;
-            if (onScreen(e.x, e.y)) ctx.fillText(e.char, screenX(e.x), screenY(e.y));
+            if (onScreen(e.x, e.y)) {
+              drawMonsterPowerHalo(screenX(e.x), screenY(e.y), e);
+              ctx.fillStyle = e.color;
+              ctx.fillText(e.char, screenX(e.x), screenY(e.y));
+            }
           }
         }
 
@@ -4149,11 +4486,16 @@
 
       // forcedSeed arriva dalla lobby multigiocatore: stessa mappa
       // per tutti e due. Senza, seed casuale come sempre.
-      function startGame(forcedSeed) {
+      function startGame(forcedSeed, startOpts) {
         closePause();
         tryAutoFullscreen();
         runCounted = false;
         raceCounted = false;
+        state.bossRush = !!(startOpts && startOpts.bossRush);
+        state.bossRushStage = state.bossRush ? 1 : 0;
+        state.bossRushKills = 0;
+        state.bossRushSubmitted = false;
+        bossRushSaveMsg('');
         state.dailyMode = null;
         state.dailyDate = '';
         state.dailySeed = 0;
@@ -4161,11 +4503,21 @@
         state.dailyCrosses = [];
         state.started = true;
         state.over = false;
-        state.floor = 1;
+        state.floor = state.bossRush ? 5 : 1;
         state.score = 0;
         state.logs = [];
         state.deathCrosses = [];
         state.player = resetPlayer();
+        if (state.bossRush) {
+          // Loadout Boss Rush: pronto per il primo boss senza
+          // dover farmare i piani normali prima.
+          state.player.lv = 3;
+          state.player.maxHp = 130; state.player.hp = 130;
+          state.player.atkMin = 16; state.player.atkMax = 20;
+          state.player.nextXp = 98;
+          state.player.potions = 5;
+          state.player.flasks = 5;
+        }
         dustParticles = [];
         for (const k in dustTrack) delete dustTrack[k];
 
@@ -4221,9 +4573,11 @@
           sendNet({ type: 'coop_ready', slot: net.mySlot });
         }
         updateHUD();
-        log(net.mode === 'coop'
-          ? 'CO-OP real time: monsters chase the nearest player. Rules: ' + rulesText() + '.'
-          : 'Floor -1.', '#67e8f9');
+        log(state.bossRush
+          ? 'BOSS RUSH: Ember, Echo, Frost. Then stronger. Solo only.'
+          : (net.mode === 'coop'
+            ? 'CO-OP real time: monsters chase the nearest player. Rules: ' + rulesText() + '.'
+            : 'Floor -1.'), '#67e8f9');
         resize();
         syncPlayerNet();
       }
@@ -4266,6 +4620,30 @@
         disconnectNet();
         startGame();
       });
+      // BOSS RUSH: solo, fuori da daily e multiplayer.
+      function paintBossRushBest() {
+        let best = 0;
+        try { best = parseInt(localStorage.getItem('brace_bossrush_best') || '0', 10) || 0; } catch (e) {}
+        document.getElementById('bossRushBest').textContent =
+          best > 0 ? ('BEST: ' + best + ' BOSS DOWN') : 'BEST STAGE: -';
+      }
+      function startBossRush() {
+        disconnectNet();
+        const ov = document.getElementById('bossRushOverlay');
+        ov.classList.add('hidden'); ov.classList.remove('flex');
+        startGame(undefined, { bossRush: true });
+      }
+      document.getElementById('btnBossRush').addEventListener('click', () => {
+        paintBossRushBest();
+        loadBossRushLeaderboard();
+        const ov = document.getElementById('bossRushOverlay');
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+      });
+      document.getElementById('btnBossRushBack').addEventListener('click', () => {
+        const ov = document.getElementById('bossRushOverlay');
+        ov.classList.add('hidden'); ov.classList.remove('flex');
+      });
+      document.getElementById('btnBossRushStart').addEventListener('click', startBossRush);
       // Pulsanti FULLSCREEN nel menu e in pausa: entra o esce.
       // Se il browser non lo supporta, lo dice sul pulsante stesso.
       ['btnFullscreen', 'btnFullscreenPause'].forEach(id => {
@@ -4277,6 +4655,7 @@
         // TRY AGAIN vale solo da solo: in multiplayer chi muore
         // non puo' respawnare dentro la stessa gara.
         if (net.paired && net.goal) return;
+        if (state.bossRush) { startBossRush(); return; }
         if (state.dailyMode) {
           // Dopo il daily si riprova solo in pratica: il
           // tentativo classificato di oggi e' uno solo.
@@ -4325,6 +4704,7 @@
         // Uscire a meta' daily classificato chiude il tentativo
         // col punteggio attuale.
         submitDailyScore();
+        saveBossRushScore();
         state.started = false;
         state.over = false;
         gameOverOverlay.classList.add('hidden');
@@ -5383,7 +5763,7 @@
     var pages = [
       { t: 'GOAL', h:
         '<p>The dungeon is <b>corrupted code</b>: broken lines, brackets never closed. The monsters are characters escaped from the source &mdash; ' + C('#c084fc', '%') + ' Shears cuts, ' + C('#67e8f9', '^') + ' Spike pierces, ' + C('#a5b4fc', '~') + ' Serpent slips between the lines. You are ' + C('#fff', '@') + ', the last readable character: descend and clean the file, floor after floor.</p>' +
-        '<p>Go deeper and deeper. On every floor find the stairs ' + C('#67e8f9', '&gt;') + ' and descend. The game is turn-based: the world only moves when you do.</p>' +
+        '<p>Go deeper and deeper. On every floor find the stairs ' + C('#67e8f9', '&gt;') + ' and descend: they change colour when you can see them, and turn into a red X while a boss seals them. The game is turn-based: the world only moves when you do.</p>' +
         '<p>' + C('#fff', 'Phone:') + ' tap right, left, above or below your ' + C('#fff', '@') + ' to move. Hold to keep walking, tap ' + C('#fff', '@') + ' to wait.</p>' +
         '<p>' + C('#fff', 'Keyboard:') + ' WASD or arrows to move, Space to wait.</p>' +
         '<p>' + C('#fff', 'To attack') + ' walk into an enemy.</p>' +
@@ -5391,27 +5771,32 @@
       { t: 'SYMBOL LEGEND', h:
         '<p>' + C('#fff', '@') + ' you in solo (or your skin symbol). In multiplayer everyone has their chosen symbol and role colour: ' + C('#fde4a6', 'host P1 cream') + ', ' + C('#67e8f9', 'guest P2 cyan') + '. ' + C('#fbbf24', '*') + ' brazier, ' + C('#fde047', '$') + ' gold, ' + C('#67e8f9', '&gt;') + ' stairs.</p>' +
         '<p>' + C('#fff', 'Lowercase = utility:') + ' ' + C('#f87171', 'p') + ' potion, ' + C('#fcd34d', 'o') + ' oil.</p>' +
-        '<p>' + C('#fff', 'UPPERCASE = power-ups:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze.</p>' +
+        '<p>' + C('#fff', 'UPPERCASE = power-ups:') + ' ' + C('#f87171', 'R') + ' Rage, ' + C('#7dd3fc', 'S') + ' Shield, ' + C('#a5f3fc', 'F') + ' Freeze, ' + C('#fbbf24', 'O') + ' Oil Ward.</p>' +
         '<p>' + C('#fff', 'Symbols = monsters:') + ' ' + C('#c084fc', '%') + ' Shears, ' + C('#67e8f9', '^') + ' Spike, ' + C('#a5b4fc', '~') + ' Serpent.</p>' +
         '<p>' + C('#fff', 'Other alphabets = bosses:') + ' ' + C('#fb923c', '炎') + ' Ember Devourer, ' + C('#38bdf8', '音') + ' Echo Sovereign, ' + C('#e879f9', '氷') + ' Frost Heart.</p>' },
       { t: 'LIGHT AND OIL', h:
         '<p>' + C('#fcd34d', 'OIL') + ' drains every turn, faster the deeper you go. Less oil, less far you see.</p>' +
         '<p>At oil ' + C('#fff', '0') + ' the frost comes: you lose HP every turn (more from floor 5).</p>' +
         '<p>' + C('#fcd34d', 'How to get it back:') + '</p>' +
-        '<p>&bull; ' + C('#fff', 'O') + ' (or the [O] button) uses a flask: +50 oil.<br>&bull; Step near an unlit brazier ' + C('#fbbf24', '*') + ': it lights up and gives +35 oil and +20 HP. Lit braziers illuminate around themselves.</p>' },
+        '<p>&bull; The [O] button (or O key) uses a flask: +50 oil.<br>&bull; Step near an unlit brazier ' + C('#fbbf24', '*') + ': it lights up and gives +35 oil and +20 HP. Lit braziers illuminate around themselves.<br>&bull; An uppercase ' + C('#fbbf24', 'O') + ' on the floor is the OIL WARD power-up: pick it up and your oil does not drain for 20 turns (20 seconds in co-op), not even from the Frost Heart. It does not refill oil, so at oil 0 the frost still hurts.</p>' },
       { t: 'COSMETICS', h:
         '<p>From the menu, ' + C('#fff', 'COSMETICS') + ': pay with dungeon coins earned on your account at the end of each run. Three separate categories, each bought and equipped on its own.</p>' +
         '<p>&bull; ' + C('#fff', 'SKIN') + ': your glyph instead of ' + C('#fff', '@') + ' &mdash; ROOT, FORK, XOR, WILDCARD, TERMINATOR, NULL.<br>&bull; ' + C('#fff', 'TRAILS') + ': pixel dust leaking behind you.<br>&bull; ' + C('#fff', 'LIGHTS') + ': colour of the blocks you render; OIL-yellow by default.</p>' +
         '<p class="text-neutral-500">In multiplayer everyone shows their chosen symbol and role colour (host P1 cream, guest P2 cyan); the other player also sees your trail and the blocks lit by your light. Prices are meant to be farmed by playing.</p>' },
       { t: 'ENEMIES AND ITEMS', h:
         '<p>The enemies are ' + C('#c084fc', '%') + ' Shears, ' + C('#67e8f9', '^') + ' Spike and ' + C('#a5b4fc', '~') + ' Serpent (from floor 2). Deeper down there are more of them, plus stronger elite versions.</p>' +
+        '<p>From floor 2, some monsters carry a power-up of their own, shown by a pulsing ring (their symbol does not change): blue ring = <b>SHIELD</b>, it blocks your next 2 hits, one charge per hit, the dots on top show charges left; red ring = <b>RAGE</b>, +50% damage for 10 turns (10 seconds in co-op). Bosses and elites never have one, and powered monsters give +50% XP.</p>' +
         '<p>Killing them gives XP: every level is +15 HP and +2 attack. They may drop potions, oil or gold.</p>' +
         '<p>&bull; ' + C('#f87171', 'p') + ' potion, ' + C('#fcd34d', 'o') + ' oil: pick them up by stepping on them.<br>&bull; ' + C('#fff', 'P') + ' (or [P]) drinks a potion: +40 HP.<br>&bull; ' + C('#fde047', '$') + ' gold: raises your score.</p>' +
-        '<p>' + C('#fff', 'Rare power-ups') + ' (they activate on pickup, indicator up top, rings around you: red Rage, blue Shield, ice Freeze): ' + C('#f87171', 'R') + ' RAGE damage x2 for 20 turns, ' + C('#7dd3fc', 'S') + ' SHIELD fully blocks the next 3 enemy hits (one charge per hit, no timer), ' + C('#a5f3fc', 'F') + ' FREEZE enemies frozen for 20 turns (bosses are immune). In co-op Rage and Freeze last 20 seconds. In co-op every resource picked up (potion, oil, gold, power-up) goes to both, but inventories are personal: using one only spends yours.</p>' },
+        '<p>' + C('#fff', 'Rare power-ups') + ' (they activate on pickup, indicator up top, rings around you: red Rage, blue Shield, ice Freeze, amber Oil Ward): ' + C('#f87171', 'R') + ' RAGE damage x2 for 20 turns, ' + C('#7dd3fc', 'S') + ' SHIELD fully blocks the next 3 enemy hits (one charge per hit, no timer), ' + C('#a5f3fc', 'F') + ' FREEZE enemies frozen for 20 turns (bosses are immune), ' + C('#fbbf24', 'O') + ' OIL WARD oil does not drain for 20 turns (it does not refill oil). In co-op Rage, Freeze and Oil Ward last 20 seconds. In co-op every resource picked up (potion, oil, gold, power-up) goes to both, but inventories are personal: using one only spends yours.</p>' },
       { t: 'BOSSES', h:
         '<p>Every 5 floors there is a boss (' + C('#fb923c', '炎') + ' Ember Devourer, ' + C('#38bdf8', '音') + ' Echo Sovereign, ' + C('#e879f9', '氷') + ' Frost Heart' + ') near the stairs, which stay ' + C('#fff', 'sealed') + ' until you defeat it. Its health bar shows up top.</p>' +
         '<p>The boss <b>marks the tiles</b> it will hit: next turn it really hits there, so move. At half health it goes enraged.</p>' +
         '<p>Defeated, it gives gold, +2 potions and +2 oil.</p>' },
+      { t: 'BOSS RUSH', h:
+        '<p>From the menu press ' + C('#f87171', 'BOSS RUSH') + ': a <b>solo</b> mode, separate from Daily Seed and multiplayer. No normal floors: one boss arena after another.</p>' +
+        '<p>Sequence: ' + C('#fb923c', '炎') + ' Ember Devourer, then ' + C('#38bdf8', '音') + ' Echo Sovereign, then ' + C('#e879f9', '氷') + ' Frost Heart. Clear all three and the cycle repeats stronger.</p>' +
+        '<p>You start at LVL 3 with 5 potions and 5 oil flasks. Every boss gives gold, +2 potions, +2 oil and restores HP and oil; a full cycle gives a bonus chest. Take the stairs to reach the next boss. Gold becomes dungeon coins at the end. Boss Rush does not change your normal record or leaderboard: it has its own online top 10, bosses down first, saved for signed-in accounts.</p>' },
       { t: 'DAILY SEED', h:
         '<p>From the menu press ' + C('#67e8f9', 'DAILY SEED') + ': every day (UTC) everyone gets the <b>same map and the same floor loot</b>, generated from that date.</p>' +
         '<p>With an online account you get <b>one ranked attempt per day</b>: it is claimed when you press ' + C('#fff', 'PLAY RANKED') + ', so quitting or closing the page uses it up. Your score goes on the separate daily top 10, and if it beats your record it also updates the normal leaderboard.</p>' +
